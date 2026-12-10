@@ -1,0 +1,1274 @@
+{
+"june": {
+"RU": [
+[
+"Riga (B1)",
+[
+"2 Infantry SP"
+]
+],
+[
+"Dunaburg (C1)",
+[
+"1 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"Kaltinenai (A2)",
+[
+"Wittgenstein",
+"3 Infantry SP"
+]
+],
+[
+"Vilkomir (B2)",
+[
+"2 Cavalry SP",
+"2 Infantry SP"
+]
+],
+[
+"Vilna (B3)",
+[
+"Alexander",
+"Barclay de Tolly",
+"6 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"Svencionys (C2)",
+[
+"3 Infantry SP"
+]
+],
+[
+"Molodechno (C3)",
+[
+"1 Cavalry SP",
+"1 Infantry SP"
+]
+],
+[
+"Minsk (C3)",
+[
+"Depot Marker"
+]
+],
+[
+"Lida (B4)",
+[
+"1 Cavalry SP",
+"2 Infantry SP"
+]
+],
+[
+"Grodno (A3)",
+[
+"Platov",
+"2 Cossack SP"
+]
+],
+[
+"Bialystok (A4)",
+[
+"1 Cavalry SP"
+]
+],
+[
+"Volkovysk (B4)",
+[
+"Bagration",
+"4 Infantry SP"
+]
+],
+[
+"Brest (B5)",
+[
+"1 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"Kovel (B5)",
+[
+"1 Cavalry SP",
+"1 Exh.Cavalry SP"
+]
+],
+[
+"Lutsk (B6)",
+[
+"Tormasov",
+"1 Infantry SP",
+"1 Exh.Infantry SP",
+"Depot Marker"
+]
+],
+[
+"Rovno (C6)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Dubno (B6)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Toropets (E1)",
+[
+"2 Infantry SP"
+]
+],
+[
+"Polotsk (D2)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Vitebsk (E2)",
+[
+"1 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"Smolensk (E2)",
+[
+"1 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"Borisov (D3)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Mogilev (D4)",
+[
+"1 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"Bobruysk (D4)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Mozyr (D5)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Kiev (D6)",
+[
+"1 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"Zhitomir (D6)",
+[
+"Depot Marker"
+]
+],
+[
+"Moscow (H2)",
+[
+"1 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"Vyazma (F2)",
+[
+"Depot Marker"
+]
+],
+[
+"Kaluga (G3)",
+[
+"1 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"Orel (G4)",
+[
+"1 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"VORONEZH (H4)",
+[
+"1 Cossack SP"
+]
+]
+],
+"FR": [
+[
+"Prussia (A2)",
+[
+"3 Pr. SP"
+]
+],
+[
+"Kalvarija (A3)",
+[
+"Napoléon",
+"Murat",
+"4 Guard SP",
+"5 Cavalry SP",
+"19 Infantry SP"
+]
+],
+[
+"Suwalki (A3)",
+[
+"Eugène",
+"1 Cavalry SP",
+"7 Infantry SP"
+]
+],
+[
+"Szcuczy (A4)",
+[
+"Jérôme",
+"2 Cavalry SP",
+"6 Infantry SP"
+]
+],
+[
+"GRAND DUCHY OF WARSAW (North) (A4)",
+[
+"2 Infantry SP"
+]
+],
+[
+"GRAND DUCHY OF WARSAW (South) (A5)",
+[
+"Schwarzenberg",
+"3 Au. SP"
+]
+],
+[
+"AUSTRIA (A5)",
+[
+"1 Au. SP"
+]
+],
+[
+"FORCE POOL Any leftover SPs, depot marke FRENCH CASUALTIES None",
+[
+"ers and leaders go into the for",
+"S"
+]
+]
+]
+},
+"july": {
+"RU": [
+[
+"Riga (B1)",
+[
+"2 Infantry SP"
+]
+],
+[
+"Dunaburg (C1)",
+[
+"1 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"Sevezh (D1)",
+[
+"Wittgenstein",
+"2 Infantry SP",
+"1 Exh. Infantry SP"
+]
+],
+[
+"Vitebsk (E2)",
+[
+"Barclay de Tolly",
+"7 Infantry SP",
+"2 Cavalry SP",
+"5 Exh. Infantry SP",
+"1 Exh. Cavalry SP",
+"Depot Marker"
+]
+],
+[
+"Babinovichi (E3)",
+[
+"Platov",
+"1 Cossack SP"
+]
+],
+[
+"Smolensk (E2)",
+[
+"2 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"Dukhovshchina (F2)",
+[
+"2 Infantry SP"
+]
+],
+[
+"Ragostov (E4)",
+[
+"1 Infantry SP",
+"1 Exh. Infantry SP"
+]
+],
+[
+"Nameless area between Mogilev and Klimovich (E4)",
+[
+"Bagration",
+"2 Infantry SP",
+"1 Cavalry SP",
+"1 Exh. Infantry SP"
+]
+],
+[
+"Mstislavl (E3)",
+[
+"1 Cossack SP"
+]
+],
+[
+"Brest (B5)",
+[
+"Tormasov",
+"1 Infantry SP",
+"1 Exh.Infantry SP"
+]
+],
+[
+"Vladimir (B6)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Kobryn (B5)",
+[
+"1 Cavalry SP",
+"1 Exh.Cavalry SP"
+]
+],
+[
+"Lutsk (B6)",
+[
+"Depot Marker"
+]
+],
+[
+"Pinsk (C5)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Mozyr (D5)",
+[
+"1 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"Zhitomir (D6)",
+[
+"Depot Marker"
+]
+],
+[
+"Kiev (D6)",
+[
+"2 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"Moscow (H2)",
+[
+"2 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"Vyazma (F2)",
+[
+"Depot Marker"
+]
+],
+[
+"Kaluga (G3)",
+[
+"2 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"Orel (G4)",
+[
+"1 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"VORONEZH (H4)",
+[
+"2 Cossack SP"
+]
+],
+[
+"FORCE POOL Any leftover SPs, depot mar",
+[
+"rkers and leaders go into the for"
+]
+]
+],
+"FR": [
+[
+"Mitau (B1)",
+[
+"1 Pr. SP"
+]
+],
+[
+"Nameless area south- west of Jakobstadt (B2)",
+[
+"2 Pr. SP"
+]
+],
+[
+"Vidzy (C2)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Disna (D2)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Polotsk (D2)",
+[
+"2 Infantry SP",
+"1 Exh. Infantry SP"
+]
+],
+[
+"Kamen (D2)",
+[
+"Napoléon",
+"Murat",
+"Eugène",
+"4 Guard SP",
+"3 Cavalry SP",
+"5 Infantry SP",
+"4 Exh. Infantry SP",
+"2 Exh. Cavalry SP"
+]
+],
+[
+"Kovno (B2)",
+[
+"1 Infantry SP, Depot Marker"
+]
+],
+[
+"Vilna (B3)",
+[
+"1 Infantry SP, Depot Marker"
+]
+],
+[
+"Minsk (C3)",
+[
+"1 Infantry SP, Depot Marker"
+]
+],
+[
+"Borisov (D3)",
+[
+"3 Infantry SP",
+"1 Exh. Infantry SP"
+]
+],
+[
+"Mogilev (D4)",
+[
+"Davout",
+"2 Infantry SP",
+"1 Exh. Infantry SP"
+]
+],
+[
+"Kokhanovo (D3)",
+[
+"3 Infantry SP",
+"1 Exh. Infantry SP"
+]
+],
+[
+"Orsha (E3)",
+[
+"1 Cavalry SP"
+]
+],
+[
+"Nesvich (C4)",
+[
+"Schwarzenberg",
+"2 Au. SP",
+"1 Exh. Au. SP"
+]
+],
+[
+"Slutsk (C4)",
+[
+"1 Cavalry SP"
+]
+],
+[
+"Pruzhany (B4)",
+[
+"2 Infantry SP"
+]
+],
+[
+"Zamosc (A6)",
+[
+"1 Au. SP"
+]
+],
+[
+"FORCE POOL Any leftover SPs, depot m the force pool Kalvarija (A 1 Suwalki (A3 Grodno (A3 Bialystok (A Szcuczy (A4 Mitau (B1)",
+[
+"markers and leaders go into",
+"Devastation",
+"A3) Dokshitsy (C3)",
+"3) Pleschenitsy (C3)",
+"3) Novogrudok (C4)",
+"A4) Sevezh (D1)"
+]
+],
+[
+"Siauliai (B2 Lida (B4)",
+[
+"4) Kamen (D2)",
+"Borisov (D3)",
+"2) Kokhanovo (D3)",
+"Bobruysk (D4)",
+"(B4)"
+]
+],
+[
+"Volkovysk (",
+[
+"nameless area between"
+]
+],
+[
+"Bielsk (B4)",
+[
+"nameless area between"
+]
+],
+[
+"Slonim (B4)",
+[
+"and Mogilev (E4)"
+]
+],
+[
+"Brest (B5)",
+[
+")"
+]
+],
+[
+"Salakas (C2",
+[
+"2)"
+]
+]
+]
+},
+"august": {
+"RU": [
+[
+"Riga (B1)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Mitau (B1)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Sevezh (D1)",
+[
+"Wittgenstein",
+"2 Infantry SP",
+"1 Exh. Infantry SP"
+]
+],
+[
+"Ostrov (C1)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Smolensk (E2)",
+[
+"Barclay de Tolly",
+"8 Infantry SP",
+"2 Cavalry SP",
+"5 Exh.Infantry SP",
+"1 Exh. Cavalry SP",
+"Depot Marker"
+]
+],
+[
+"Sverskovo (F3)",
+[
+"Bagration",
+"3 Infantry SP",
+"1 Cavalry SP",
+"2 Exh.Infantry SP"
+]
+],
+[
+"Roslavl (F3)",
+[
+"1 Cossack SP"
+]
+],
+[
+"Dokhuvshchina (F2)",
+[
+"Platov",
+"2 Cossack SP"
+]
+],
+[
+"Moscow (H2)",
+[
+"3 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"Vyazma (F2)",
+[
+"Depot Marker"
+]
+],
+[
+"Kaluga (G3)",
+[
+"3 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"Orel (G4)",
+[
+"1 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"VORONEZH (H4)",
+[
+"2 Cossack SP"
+]
+],
+[
+"Kobryn (B5)",
+[
+"S",
+"Tormassov",
+"2 Infantry SP",
+"2 Cav SP",
+"1 Exh.Infantry SP"
+]
+],
+[
+"Pinsk (C5)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Lutsk (B6)",
+[
+"1 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"Mozyr (D5)",
+[
+"1 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"Zhitomir (D6)",
+[
+"Depot Marker"
+]
+],
+[
+"Kiev (D6)",
+[
+"3 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"FORCE POOL Any leftover SPs, depo",
+[
+"ot markers and leaders go into the for"
+]
+]
+],
+"FR": [
+[
+"Eckau (B1)",
+[
+"1 PR.Infantry SP"
+]
+],
+[
+"Jakobstadt (C1)",
+[
+"1 PR.Infantry SP",
+"1 Exh.PR.Infantry SP"
+]
+],
+[
+"Dünaburg (C1)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Drissa (C2)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Polotsk (D2)",
+[
+"1 Infantry SP",
+"1 Exh.Infantry SP",
+"Depot Marker"
+]
+],
+[
+"Vitebsk (E2)",
+[
+"Napoléon",
+"3 Guard.SP",
+"3 Infantry SP",
+"1 Cavalry SP",
+"2 Exh.Infantry SP",
+"1 Exh.Guard SP"
+]
+],
+[
+"Poreczie (E2)",
+[
+"Eugène",
+"3 Infantry SP"
+]
+],
+[
+"Babinovichi (E3)",
+[
+"Murat",
+"Davout",
+"7 Infantry SP",
+"2 Cavalry SP",
+"3 Exh.Infantry SP",
+"2 Exh.Cavalry SP"
+]
+],
+[
+"Kokhanovo (D3)",
+[
+"1 Cavalry SP"
+]
+],
+[
+"Mogilev (D4)",
+[
+"2 Infantry SP"
+]
+],
+[
+"Ragostov (E4)",
+[
+"1 Cavalry SP"
+]
+],
+[
+"Bobruysk (D4)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Minsk (C3)",
+[
+"1 Infantry SP, Depot Marker"
+]
+],
+[
+"Vilna (B3)",
+[
+"1 Infantry SP, Depot Marker"
+]
+],
+[
+"Kovno (B2)",
+[
+"2 Infantry SP, Depot Marker"
+]
+],
+[
+"Molodechno (C3)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Pruzhany (B4)",
+[
+"Schwartzenberg",
+"2 AU.Infantry SP",
+"2 Infantry SP",
+"1 Exh. AU.Infantry SP"
+]
+],
+[
+"Zamosc (A6)",
+[
+"1 AU.Infantry SP"
+]
+],
+[
+"FORCE POOL Any leftover SPs, depot marke force pool Suwalki (A3)",
+[
+"ers and leaders go into the",
+"Devastation"
+]
+],
+[
+"1 Kalvarija (A3)",
+[
+"Kobryn (B5)",
+"Salakas (C2)"
+]
+],
+[
+"Grodno (A3)",
+[
+"Dokshitsy (C3)"
+]
+],
+[
+"Szcuczy (A4)",
+[
+"Pleschenitsy (C3)"
+]
+],
+[
+"Bialystok (A4)",
+[
+"Novogrudok (C4)"
+]
+],
+[
+"Mitau (B1)",
+[
+"Kamen (D2)"
+]
+],
+[
+"Siauliai (B2)",
+[
+"Borisov (D3)"
+]
+],
+[
+"Lida (B4)",
+[
+"Kokhanovo (D3)"
+]
+],
+[
+"Volkovysk (B4)",
+[
+") Bobruysk (D4)"
+]
+]
+]
+},
+"october": {
+"RU": [
+[
+"Riga (B1)",
+[
+"2 Infantry SP"
+]
+],
+[
+"Drissa (C2)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Sevezh (D1)",
+[
+"Wittgenstein",
+"3 Infantry SP",
+"1 Exh. Infantry SP"
+]
+],
+[
+"Ostrov (C1)",
+[
+"1 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"Bryansk (F4)",
+[
+"FORCES",
+"1 Cossack SP"
+]
+],
+[
+"Koselysk (G3)",
+[
+"Platov",
+"2 Cossack SP"
+]
+],
+[
+"Orel (G4)",
+[
+"1 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"Maloyaroslavets (G2)",
+[
+"1 Infantry SP",
+"2 Cavalry SP",
+"1 Cossack SP",
+"1 Exh. Infantry SP"
+]
+],
+[
+"Kaluga (G3)",
+[
+"Kutuzov",
+"Tormassov",
+"7 Infantry SP",
+"1 Cavalry SP",
+"1 Cossack SP",
+"3 Exh. Infantry SP",
+"1 Exh. Cavalry SP",
+"Depot Marker"
+]
+],
+[
+"VLADIMIR (H1)",
+[
+"1 Cossack SP"
+]
+],
+[
+"VORONEZH (H4)",
+[
+"1 Cossack SP"
+]
+],
+[
+"Brest (B5)",
+[
+"2 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"Pruzhany (B4)",
+[
+"Chichagov",
+"3 Infantry SP",
+"1 Cavalry SP",
+"2 Exh. Infantry SP",
+"1 Exh.Cavalry SP"
+]
+],
+[
+"Kovel (B5)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Lutsk (B6)",
+[
+"1 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"Zhitomir (D6)",
+[
+"Depot Marker"
+]
+],
+[
+"Mozyr (D5)",
+[
+"1 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"Kiev (D6)",
+[
+"1 Infantry SP",
+"Depot Marker"
+]
+],
+[
+"FORCE POOL Any leftover SPs, depot m The Alexander, Barclay d",
+[
+"markers and leaders go into the for",
+"de Tolly and Bagration leaders hav"
+]
+]
+],
+"FR": [
+[
+"PRUSSIA (A3)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Mitau (B1)",
+[
+"1 PR.Infantry SP"
+]
+],
+[
+"Kovno (B2)",
+[
+"1 Infantry SP, Depot Marker"
+]
+],
+[
+"Bialystok (A4)",
+[
+"Schwartzenberg",
+"1 AU.Infantry SP",
+"1 Infantry SP",
+"2 Exh. AU.Infantry SP"
+]
+],
+[
+"Zamosc (A6)",
+[
+"1 AU.Infantry SP"
+]
+],
+[
+"Vilna (B3)",
+[
+"5 Infantry SP, Depot Marker"
+]
+],
+[
+"Svencionys (C2)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Dünaburg (C1)",
+[
+"1 PR.Infantry SP",
+"1 Exh. PR.Infantry SP"
+]
+],
+[
+"Dokshitsy (C3)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Minsk (C3)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Polotsk (D2)",
+[
+"2 Infantry SP",
+"1 Exh. Infantry SP, Depot Marker"
+]
+],
+[
+"Kamen (D2)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Vitebsk (E2)",
+[
+"1 Exh. Infantry SP"
+]
+],
+[
+"Orsha (E3)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Mogilev (D4)",
+[
+"1 Exh. Infantry SP"
+]
+],
+[
+"Ragostov (E4)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Smolensk (E2)",
+[
+"4 Infantry SP, Depot Marker"
+]
+],
+[
+"Dorogobuzh (F3)",
+[
+"Depot Marker"
+]
+],
+[
+"Vyazma (F2)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Mozhaysk (G2)",
+[
+"1 Infantry SP"
+]
+],
+[
+"Tarutino (G2)",
+[
+"Murat",
+"2 Infantry SP",
+"1 Cavalry SP",
+"1 Exh. Infantry SP",
+"1 Exh. Cavalry SP"
+]
+],
+[
+"Moscow (H2)",
+[
+"Napoléon",
+"Davout",
+"Eugène",
+"3 Guard SP",
+"4 Infantry SP",
+"1 Exh. Guard SP",
+"2 Exh. Infantry SP, Depot Marker"
+]
+],
+[
+"FORCE POOL Any leftover SPs, depot m force pool The Jérôme leader have Suwalki (A 1 Kalvarija Grodno (A Szcuczy (A Bialystok Mitau (B1)",
+[
+"markers and leaders go into the",
+"been removed before this scenario",
+"Devastation M",
+"A3) Salakas (C2)",
+"Dokshitsy (C3)",
+"(A3)",
+"A3) Pleschenitsy (C3)",
+"A4) Kamen (D2)",
+"(A4) Borisov (D3)"
+]
+],
+[
+"Siauliai (B Lida (B4)",
+[
+") Kokhanovo (D3)",
+"B2) Bobruysk (D4)",
+"Orsha (E3)"
+]
+],
+[
+"Bielsk (B4)",
+[
+") Ragostov (E4)"
+]
+],
+[
+"Jacobstad (C1)",
+[
+"dt/Jakapils Vyazma (F2)",
+"Maloyaroslavets (G2)"
+]
+]
+]
+}
+}
