@@ -20,13 +20,14 @@ var M = [
   ['carta FR1 iniciativa 2', "def('FR1', { m: ['ops'], can: function () { return true; }, fx: function* (S, side) { shiftInit(S, 'FR', 1);", "def('FR1', { m: ['ops'], can: function () { return true; }, fx: function* (S, side) { shiftInit(S, 'FR', 2);", 'CARD-INIT'],
   ['último turno esc.2', '"last":[9,5]', '"last":[9,4]', 'SCN-LAST|SCN-END'],
   ['mano inicial esc.4', '"hand":2,"dummy":true,"mayChoose":[5,7]', '"hand":1,"dummy":true,"mayChoose":[5,7]', 'SCN-HAND'],
+  ['RU28 -2 por pista', 'ctx.cvAdd.FR -= 3 * tr', 'ctx.cvAdd.FR -= 2 * tr', 'BAT-CV-CARD', 600, 31000],
   ['muerte súbita a 21', 'if (S.vp.n >= 20) {', 'if (S.vp.n >= 21) {', 'SCN-SUDDEN|VP-'],
 ];
 var out = [];
 M.forEach(function (m) {
   var i = src.indexOf(m[1]); if (i < 0) { out.push([m[0], 'NO APLICABLE (texto no encontrado)']); return; }
   var mut = src.slice(0, i) + m[2] + src.slice(i + m[1].length); fs.writeFileSync(__dirname + '/../engine_mut.js', mut);
-  var r = cp.spawnSync('node', [__dirname + '/oracle.js', String(m[4] || 120), '4000'], { env: Object.assign({}, process.env, { ENGINE: '../engine_mut.js' }), encoding: 'utf8', timeout: 200000 });
+  var r = cp.spawnSync('node', [__dirname + '/oracle.js', String(m[4] || 120), String(m[5] || 4000)], { env: Object.assign({}, process.env, { ENGINE: '../engine_mut.js' }), encoding: 'utf8', timeout: 200000 });
   var txt = (r.stdout || '') + (r.stderr || ''); var re = new RegExp(m[3]); var det = re.test(txt.split('VIOLACIONES')[1] || '') || /ENGINE-EXC/.test(txt);
   out.push([m[0], det ? 'DETECTADA' : 'NO DETECTADA']);
 });

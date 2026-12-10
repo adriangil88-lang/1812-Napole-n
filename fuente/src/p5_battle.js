@@ -48,6 +48,17 @@ function battleMaxCards(S, a, side) {
   var l = seniorLeader(S, a, side); if (!l) return 1;
   var b = D.leaders[l].battle; return (b && b.maxCards) || 1;
 }
+// Recuperación de 1 SP agotado por carta de batalla: elige el jugador entre los SP agotados de su fuerza
+function* cardRally(S, side, ids, why) {
+  var ex = ids.map(function (id) { return S.units[id]; }).filter(function (u) { return u && u.a >= 0 && !u.f; });
+  if (!ex.length) return;
+  var ar = ex[0].a; ex = ex.filter(function (u) { return u.a === ar; });
+  var r = yield { k: 'rally', side: side, area: ar, options: ex.map(function (u) { return u.id; }), two: false, infOptions: [], why: why };
+  var pick = (r || []).filter(function (id) { return ex.some(function (u) { return u.id === id; }); })[0];
+  if (pick === undefined) pick = ex[0].id;
+  S.units[pick].f = true;
+  yield { k: 'info', side: 'ALL', title: 'Recuperación (carta)', text: SIDENAME[side] + ' recupera 1 SP agotado (' + why + ').', area: ar };
+}
 function* resolveBattle(S, a) {
   var def = defenderOf(S, a), att = OTHER[def];
   var node = D.nodes[a], fort = node.fortress;
@@ -59,9 +70,9 @@ function* resolveBattle(S, a) {
   var defOrd = S.areas[a].orders.filter(function (o) { return o.type === 'DF' && o.side === def; });
   ctx.defend = defOrd.length > 0 ? 1 : 0;
   if (ctx.defend) {
-    var hasInf = unitsIn(S, a, def).some(function (u) { return u.f && (isInf(u.t) || u.t === 'G'); });
+    var hasInf = unitsIn(S, a, def).some(function (u) { return isInf(u.t) || u.t === 'G'; });   // Defend: «infantry/Imperial Guard» sin exigir frescos (solo la fortaleza pide «fresh»)
     ctx.defendEff = hasInf ? 1 : 0;
-    yield { k: 'info', side: 'ALL', title: 'Orden Defender', text: SIDENAME[def] + ' tiene una orden DEFENDER en ' + node.name + (hasInf ? ': sus pérdidas se reducen en 1 (infantería/Guardia fresca presente).' : ': sin infantería/Guardia fresca, no tiene efecto.') };
+    yield { k: 'info', side: 'ALL', title: 'Orden Defender', text: SIDENAME[def] + ' tiene una orden DEFENDER en ' + node.name + (hasInf ? ': sus pérdidas se reducen en 1 (infantería/Guardia presente).' : ': sin infantería/Guardia fresca, no tiene efecto.') };
   }
   // 1. Eventos de batalla
   var chosen = {};
@@ -141,6 +152,7 @@ function* resolveBattle(S, a) {
     res.inflicted = { FR: lossTaken.RU, RU: lossTaken.FR };
     yield { k: 'info', side: 'ALL', title: 'Pérdidas', text: 'Pérdidas que sufre ' + SIDENAME.FR + ': ' + lossTaken.FR + '\nPérdidas que sufre ' + SIDENAME.RU + ': ' + lossTaken.RU, area: a };
     // 4. Asignar pérdidas
+    if (ctx.flags.rallyBeforeLoss) yield* cardRally(S, 'FR', unitsIn(S, a, 'FR').map(function (u) { return u.id; }), 'carta, antes de asignar las pérdidas');   // FR33
     if (ctx.preLossHook) yield* ctx.preLossHook(S, ctx);
     for (var q2 = 0; q2 < 2; q2++) {
       var sd2 = order[q2];
@@ -215,8 +227,10 @@ function* resolveBattle(S, a) {
     if (winner === is && res.elim[loser] + (res.losses[loser] - res.elim[loser]) > S.init.n && res.losses[loser] > S.init.n) shiftInit(S, is, 1);
     else if (loser === is) shiftInit(S, OTHER[is], 1);
   }
+  var frFought = unitsIn(S, a, 'FR').map(function (u) { return u.id; });
   // 9. Retirada
   if (loser && cnt(S, a, loser) > 0) yield* retreatForce(S, a, loser, winner, ctx);
+  if (ctx.flags.rallyAfter) for (var rz = 0; rz < ctx.flags.rallyAfter; rz++) yield* cardRally(S, 'FR', frFought, 'carta, tras la batalla');   // FR35
   // 10. robar carta
   ['FR', 'RU'].forEach(function (sd) { ctx['drawAfter' + sd] = ctx.playedAny[sd] && leadersIn(S, a, sd).length > 0; });
   for (var s3 = 0; s3 < 2; s3++) { var sd3 = ['FR', 'RU'][s3]; var hadLeader = ctx.leaderPresent && ctx.leaderPresent[sd3]; if (ctx.playedAny[sd3] && ctx.cards[sd3].length && hadLeader) yield* drawCard(S, sd3); }

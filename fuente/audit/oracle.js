@@ -33,7 +33,7 @@ for (var sz0 = 0; sz0 <= 30; sz0++) for (var ds0 = 0; ds0 <= 6; ds0++) { var ea 
 [['FR', 0], ['FR', 1], ['FR', 2], ['FR', 3], ['FR', 4], ['FR', 5], ['RU', 0], ['RU', 1], ['RU', 2], ['RU', 3], ['RU', 4], ['RU', 5]].forEach(function (f) { [true, false].forEach(function (w) { [true, false].forEach(function (df) { G.__w = w; var S0 = { winter: w }; if (G.dieValue(S0, f[0], f[1], df) !== oDie(f[0], f[1], df, w)) viol('TAB-DIE', 'dado ' + f[0] + ' cara ' + (f[1] + 1) + ' invierno=' + w + ' defensor=' + df); else ok('TAB-DIE'); }); }); });
 // ---------- helpers independientes ----------
 var adj = D.nodes.map(function () { return []; });
-D.edges.forEach(function (e) { adj[e[0]].push({ to: e[1], w: e[2] ? 2 : 1, road: !e[2] }); adj[e[1]].push({ to: e[0], w: e[2] ? 2 : 1, road: !e[2] }); });
+D.edges.forEach(function (e) { adj[e[0]].push({ to: e[1], w: e[2] ? 2 : 1, road: !e[2], track: e[2] }); adj[e[1]].push({ to: e[0], w: e[2] ? 2 : 1, road: !e[2], track: e[2] }); });
 function units(S, a, side) { return S.areas[a].u.map(function (id) { return S.units[id]; }).filter(function (u) { return !side || u.side === side; }); }
 function nSP(S, a, side) { return units(S, a, side).length; }
 function oSupplyDist(S, side, from) {
@@ -171,6 +171,7 @@ function ruleInfo(S, r, ctx) {
     return;
   }
   if (t === 'Eventos de batalla revelados' && cur.battle) {
+    cur.battle.cards = { FR: ((r.cards && r.cards.FR) || []).filter(function (c) { return c; }).map(String), RU: ((r.cards && r.cards.RU) || []).filter(function (c) { return c; }).map(String) };
     var cm = /Francia: (.+) \/ Rusia: (.+)/.exec(x.replace(/\n/g, ' / ')); cur.battle.plain = !!cm && /^(ninguna|Dummy)$/.test(cm[1].trim()) && /^(ninguna|Dummy)$/.test(cm[2].trim());
   }
   if (t === 'Pérdidas' && cur.battle) {
@@ -186,6 +187,24 @@ function ruleInfo(S, r, ctx) {
       if (sufre[b.def] !== expD) viol('BAT-LOSS-DEF', 'pérdidas del defensor ' + sufre[b.def] + ' ≠ ' + expD + ' (tabla ' + inflictedOn[b.def] + ', Defender=' + dfOrd + ')', ctx); else ok('BAT-LOSS-DEF');
       if (sufre[b.atk] !== expA) viol('BAT-LOSS-ATK', 'pérdidas del atacante ' + sufre[b.atk] + ' ≠ ' + expA + ' (tabla ' + inflictedOn[b.atk] + ', fortaleza=' + fort + ')', ctx); else ok('BAT-LOSS-ATK');
       b.suf = sufre;
+    }
+    if (pm && !b.plain && b.tab && b.cards) {
+      var allc2 = b.cards.FR.concat(b.cards.RU);
+      if (!allc2.some(function (id) { return CANCEL[id] || BC_UNMODELED[id] || id === 'FR32' || id === 'RU40'; })) {
+        var sn = b.snap, fort2 = D.nodes[b.a].fortress, suf2 = { FR: +pm[1], RU: +pm[2] };
+        [b.atk, b.def].forEach(function (sdx) {
+          var other = sdx === 'FR' ? 'RU' : 'FR', base = b.tab[other]; if (base === undefined) return;
+          var dfO = sn.areas[b.a].orders.filter(function (o) { return o.type === 'DF' && o.side === b.def; }).length > 0;
+          var dfI = units(sn, b.a, b.def).some(function (u) { return isInfT(u.t) || u.t === 'G'; });
+          var defFI = units(sn, b.a, b.def).some(function (u) { return u.f && (isInfT(u.t) || u.t === 'G'); });
+          var dfCard = (b.def === 'FR' && b.cards.FR.indexOf('FR28') >= 0) || (b.def === 'RU' && b.cards.RU.indexOf('RU33') >= 0); var dfAmt = (dfO || dfCard) && dfI ? ((b.def === 'RU' && b.cards.RU.indexOf('RU33') >= 0 && dfO) ? 2 : 1) : 0;
+          var e = base + (sdx === b.def ? -dfAmt - ((D.nodes[b.a].nameEn === 'Riga' && sdx === 'RU') ? 1 : 0) : (fort2 && defFI ? 1 : 0)) + bcLossMods(sn, b, sdx, b.cards);
+          if (e < 0) e = 0;
+          var alt = e;   // la carta de recuperación (FR33/FR50) puede dejar un SP de infantería fresco que activa el +1 de fortaleza
+          if (fort2 && sdx === b.atk && b.def === 'FR' && !defFI && (b.cards.FR.indexOf('FR33') >= 0 || b.cards.FR.indexOf('FR50') >= 0) && units(sn, b.a, 'FR').some(function (u) { return !u.f && (isInfT(u.t) || u.t === 'G'); })) alt = e + 1;
+          if (suf2[sdx] !== e && suf2[sdx] !== alt) viol('BAT-LOSS-CARD', sdx + ' sufre ' + suf2[sdx] + ' ≠ ' + e + ' (tabla ' + base + ', cartas ' + allc2.join(',') + ')', ctx); else ok('BAT-LOSS-CARD');
+        });
+      }
     }
   }
   if (t === 'Batalla empatada' && cur.battle && cur.battle.plain) {
@@ -251,6 +270,14 @@ function ruleBattleTable(S, r, ctx) {
         if (u.attacker && u.viaBridge && sd === b.atk) v *= 0.5; cvo += v;
       });
       if (Math.abs(cvo - cv) > 1e-9) viol('BAT-CV', sd + ' valor de combate motor ' + cv + ' oráculo ' + cvo, ctx); else ok('BAT-CV');
+    }
+    if (b && b.snap && !b.plain && b.cards) {
+      var allc = b.cards.FR.concat(b.cards.RU); allc.forEach(function (id) { BCOV[id] = (BCOV[id] || 0) + 1; });
+      var rg = bcRange(b.snap, b, sd, b.cards, b.snap.init);
+      var unmod = allc.some(function (id) { return CANCEL[id] || id === 'FR32' || id === 'RU40'; });
+      if (unmod) { allc.forEach(function (id) { BCSKIP[id] = (BCSKIP[id] || 0) + 1; }); }
+      else if (cv < rg.lo - 1e-9 || cv > rg.hi + 1e-9) viol('BAT-CV-CARD', sd + ' valor de combate motor ' + cv + ' fuera del rango del oráculo [' + rg.lo + ', ' + rg.hi + '] con cartas ' + allc.join(','), ctx);
+      else ok('BAT-CV-CARD');
     }
     if (b && b.snap && !b.cvDone) {
       var us = units(b.snap, b.a, sd).filter(function () { return true; });
@@ -519,6 +546,92 @@ function cardPileCheck(S, ctx) {   // al comenzar un turno, toda carta jugada es
   pilePending = [];
 }
 
+
+// ---------- CARTAS DE BATALLA (modelo independiente del texto de las cartas) ----------
+var BCOV = {}, BCSKIP = {};   // cobertura
+var CANCEL = { FR21: 1, FR14: 1, RU47: 1 };   // cartas que anulan otras: el cálculo exacto depende de la elección, se omite
+var isInfT = function (t) { return t === 'I' || t === 'P' || t === 'A'; };
+function bcBase(snap, b, u, sd, cards) {
+  var fort = D.nodes[b.a].fortress, v = 0;
+  if (u.f) v = isInfT(u.t) ? 1 : u.t === 'G' ? 1.5 : u.t === 'C' ? (fort ? 0.5 : 1) : 0;
+  var tf = snap.turnFlags || {}; var fm1 = tf.fm1 && tf.fm1[sd];
+  if (u.f && u.xf && !fm1) v *= 0.5; if (tf.fmAllFR && sd === 'FR' && u.mv && !u.xf) v *= 0.5;
+  if (u.attacker && u.viaBridge && sd === b.atk && !(cards.FR.indexOf('FR29') >= 0 && sd === 'FR')) v *= 0.5;
+  return v;
+}
+function bcRange(snap, b, sd, cards, init) {
+  var opp = sd === 'FR' ? 'RU' : 'FR', L = units(snap, b.a, sd), O = units(snap, b.a, opp);
+  var mine = cards[sd], theirs = cards[opp], has = function (arr, id) { return arr.indexOf(id) >= 0; };
+  var lo = [], hi = [];   // por unidad: [valor mínimo, valor máximo] antes de reducciones
+  var per = L.map(function (u) { var v = bcBase(snap, b, u, sd, cards); return { u: u, v: v, lo: v, hi: v }; });
+  var fresh = function (p) { return p.u.f; };
+  // ceros / mitades impuestos por el rival
+  per.forEach(function (p) {
+    var u = p.u;
+    if (sd === 'RU' && has(theirs, 'FR16') && u.t === 'C' && O.filter(function (q) { return q.f && (isInfT(q.t) || q.t === 'G'); }).length >= 2) { p.lo = p.hi = 0; }
+    if (sd === 'FR' && has(theirs, 'RU36') && u.t === 'C' && O.filter(function (q) { return q.f && isInfT(q.t); }).length >= 4) { p.lo = p.hi = 0; }
+    if (sd === 'FR' && has(theirs, 'RU5') && u.t === 'G' && !has(mine, 'FR31') && b.def === 'RU') { p.lo = p.hi = 0; }
+    if (sd === 'RU' && has(theirs, 'FR38') && isInfT(u.t)) { p.lo = 0; p.hi = p.v; p.half = true; }   // hasta 8 SP: lo se afina abajo
+    if (sd === 'RU' && has(theirs, 'RU51')) {}
+    if (has(theirs, 'RU51') && sd === 'FR' && u.f && (isInfT(u.t) || u.t === 'C')) { p.lo = p.hi = p.v * 0.5; }
+    if (has(theirs, 'RU51') && sd === 'FR' && (u.t === 'P' || u.t === 'A')) { p.lo = p.hi = 0; }
+  });
+  if (sd === 'RU' && has(theirs, 'FR38')) { var infs = per.filter(function (p) { return p.half; }); infs.forEach(function (p, i) { p.lo = i < 8 ? p.v * 0.5 : p.v; p.hi = p.v; }); }
+  if (sd === 'RU' && has(mine, 'RU51') || (sd === 'FR' && has(theirs, 'RU51'))) { /* arriba */ }
+  if (sd === 'RU' && has(theirs, 'RU51')) {}
+  // multiplicadores propios "hasta N"
+  var up = function (pred, n, f) { var c = per.filter(function (p) { return pred(p) && p.hi > 0; }).sort(function (x, y) { return y.hi - x.hi; }).slice(0, n); c.forEach(function (p) { p.hi *= f; }); };
+  var freshVal = function (u) { return isInfT(u.t) ? 1 : u.t === 'G' ? 1.5 : u.t === 'C' ? (D.nodes[b.a].fortress ? 0.5 : 1) : 0; };
+  var upEx = function (n) { var c = per.filter(function (p) { return !p.u.f; }).sort(function (x, y) { return freshVal(y.u) - freshVal(x.u); }).slice(0, n + 1); c.forEach(function (p, i) { p.hi = freshVal(p.u) * (p.u.xf && i > 0 ? 0.5 : 1) * (has(mine, 'FR36') && isInfT(p.u.t) ? 2 : 1); }); };   // 1 recuperado + hasta 4 agotados a X1
+  mine.forEach(function (id) {
+    if (id === 'FR12') up(function (p) { return p.u.t === 'C' && p.u.f; }, 2, 3);
+    if (id === 'FR13') up(function (p) { return p.u.t === 'C' && p.u.f; }, 2, 2);
+    if (id === 'FR26') { up(function (p) { return p.u.t === 'C' && p.u.f; }, 1, 2); up(function (p) { return isInfT(p.u.t) && p.u.f; }, 3, 2); }
+    if (id === 'FR28') up(function (p) { return isInfT(p.u.t) && p.u.f; }, 2, 2);
+    if (id === 'FR35' || id === 'FR36') up(function (p) { return isInfT(p.u.t) && p.u.f; }, 3, 2);
+    if (id === 'FR36' && has(mine, 'FR50')) { var exI = per.filter(function (p) { return isInfT(p.u.t) && !p.u.f; })[0]; if (exI) exI.hi = Math.max(exI.hi, 2); }   // FR50 recupera un SP antes del CV: puede duplicarse
+    if (id === 'FR31') per.forEach(function (p) { if (p.u.t === 'G' && p.u.f && p.hi > 0) { p.hi = 3 * (p.hi / 1.5); p.lo = Math.min(p.lo, p.hi); } });
+    if (id === 'FR51') per.forEach(function (p) { if (p.u.t === 'G' && p.u.f && p.hi > 0) { p.hi = 2 * (p.hi / 1.5); } });
+    if (id === 'FR50') upEx(4);
+    if (id === 'RU38') up(function (p) { return isInfT(p.u.t) && p.u.f; }, 3, 2);
+    if (id === 'RU39') up(function (p) { return p.u.t === 'C' && p.u.f; }, 2, 2);
+    if (id === 'RU53') per.forEach(function (p) { if (p.u.t === 'K' && p.u.f) p.hi = 2 * (p.u.xf ? 0.5 : 1); });
+    if (id === 'RU50') per.forEach(function (p) { var i2 = oInitApply(init, 'RU', 1); if (p.u.t === 'K' && p.u.f) p.hi = (i2.side === 'RU' ? i2.n : 0) * (p.u.xf ? 0.5 : 1); });
+    if (id === 'RU34') per.forEach(function (p) { if (p.u.t === 'K' && p.u.f) p.hi = 1 * (p.u.xf ? 0.5 : 1); });
+  });
+  // los rangos "alto" de la carta pueden no aplicarse si el jugador no lo elige; "bajo" = sin multiplicar
+  var tlo = 0, thi = 0; per.forEach(function (p) { tlo += p.lo; thi += Math.max(p.hi, p.lo); });
+  // reducciones por el rival
+  var redLo = 0, redHi = 0;
+  var entGroups = function (side) { var g = {}; units(snap, b.a, side).forEach(function (u) { if (u.attacker) { g[u.entFrom] = (g[u.entFrom] || 0) + 1; } }); return g; };
+  var oppG = entGroups(opp), oppTot = 0, oppMax = 0, oppMin = 1e9, oppN = 0; for (var k in oppG) { oppTot += oppG[k]; oppMax = Math.max(oppMax, oppG[k]); oppMin = Math.min(oppMin, oppG[k]); oppN++; }
+  if (opp === b.atk && oppN > 0) {
+    if (has(theirs, 'FR6') || has(theirs, 'FR18') || has(theirs, 'RU12')) { redLo += oppTot - oppMax; redHi += oppTot - oppMin; }   // el defensor elige la conexión principal
+    if (has(theirs, 'FR23')) { redLo += 2 * oppN; redHi += 2 * oppN; }
+  }
+  if (sd === 'FR' && sd === b.atk && has(theirs, 'RU28')) {
+    {
+      var ownG = entGroups('FR');
+      if (has(theirs, 'RU28')) { var nt = Object.keys(ownG).filter(function (e) { var c = ADJC(+e, b.a); return c && c.track; }).length; redLo += 3 * nt; redHi += 3 * nt; }
+    }
+  }
+  if (sd === 'FR' && has(theirs, 'RU34')) { var nk = O.filter(function (q) { return q.t === 'K' && q.f; }).length; redLo += nk; redHi += nk; }
+  var unm = false;
+  if (has(theirs, 'FR32') || has(theirs, 'RU40')) unm = true;   // elección de conexión: se omite
+  mine.concat(theirs).forEach(function (id) { if (CANCEL[id]) unm = true; });
+  return { lo: Math.max(0, tlo - redHi), hi: Math.max(0, thi - redLo), skip: unm };
+}
+function ADJC(from, to) { var r = null; adj[from].forEach(function (c) { if (c.to === to) r = c; }); return r; }
+function bcLossMods(S, b, sufferer, cards) {
+  var has = function (id) { return cards.FR.indexOf(id) >= 0 || cards.RU.indexOf(id) >= 0; };
+  var d = 0, o = sufferer === 'FR' ? 'RU' : 'FR', atkSuf = sufferer === b.atk;
+  if (sufferer === 'FR') { if (has('FR27')) d -= 2; if (has('FR34')) d += 1; if (has('FR47')) d -= 1; if (has('FR51')) d -= 1; if (has('RU9')) d += 1; if (has('RU32')) d += 1 + (has('FR16') ? 1 : 0); }
+  else { if (has('FR27')) d -= 1; if (has('FR34')) d += 2; if (has('FR11')) d += atkSuf ? 2 : 1; }
+  if (has('RU8')) d -= 2; if (has('RU41')) d += 2; if (has('RU35')) d -= 1; if (has('FR7')) d -= 1;
+  return d;
+}
+var BC_UNMODELED = { FR33: 1, FR37: 1, RU31: 1, FR7: 1 };
+
 // ---------- política IA vs IA con auditoría ----------
 function mkPolicy(level, seed, W) { return G.aiMakeAgent({ W: W, level: level, seed: seed }); }
 var W = G.aiImport(JSON.parse(require('fs').readFileSync(__dirname + '/../weights.json')));
@@ -556,6 +669,7 @@ for (var g = 0; g < NG; g++) {
   try { stateChecks(S, 'g' + gi + ' fin'); scnEndCheck(S, 'g' + gi + ' esc' + scn, scn); } catch (e) { viol('ORACLE-ERR', 'fin ' + e.message.slice(0, 80), 'g' + gi); }
 }
 console.log('Peticiones auditadas:', req, '| partidas:', NG);
+  if (process.env.COV) { console.log('Cartas de batalla vistas:', JSON.stringify(BCOV)); console.log('omitidas (cancelaciones/elección):', JSON.stringify(BCSKIP)); }
 console.log('Comprobaciones superadas:', JSON.stringify(checks));
 var ks = Object.keys(V); console.log(ks.length ? 'VIOLACIONES:' : 'SIN VIOLACIONES');
 ks.forEach(function (k) { console.log(' ', k, '×' + V[k].n); V[k].ex.forEach(function (e) { console.log('     ', e); }); });

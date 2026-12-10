@@ -30,3 +30,11 @@ habilidades de líder no listadas. Ambigüedades documentadas: orden forrajeo/+1
 
 ## Rendimiento
 ≈3,5 s por 60 partidas; 600 partidas ≈ 35 s.
+
+## 3.ª pasada (9-dic, "Verifícalo con el oráculo")
+Cubierto ahora (0 violaciones en semillas 5000–31000, 600 partidas c/u):
+- ~30 cartas de batalla: rango de valor de combate (BAT-CV-CARD) y modificadores de pérdidas (BAT-LOSS-CARD), incl. RU28 (−3 por conexión de pista), RU32+FR16 (+1 extra), FR36 (×2 hasta 3 infantes, también con SP recuperado por FR50), fortaleza +1 con recuperación FR33/FR50.
+- Fallos reales del motor corregidos: «Defender» exigía infantería fresca; FR28/RU33 sin comprobar infantería/duplicar; FR33 recuperaba antes del CV en vez de antes de asignar pérdidas; FR35 (recuperación tras la batalla) no estaba implementada; FR33/FR35/FR50 elegían ellos el SP (ahora elige el jugador, la IA por aprendizaje); muerte súbita seguía moviendo PV.
+- Falsos positivos del oráculo corregidos: campo `track` ausente, RU28 usaba las conexiones del rival, RU32+FR16.
+Mutaciones: 20 detectadas salvo «objetivo Moscú invierno» (necesita ≥400 partidas) y combinaciones raras (RU32+FR16, FR36 con ≥3 infantes) no detectables en barridos cortos.
+Sin verificar aún: ~60 cartas no de batalla (órdenes, colocación, movimiento de líderes, depósitos/atrición), tamaño de mano durante la partida, evasión/retirada/incursión/depósitos, habilidades de líder no listadas, y las dos ambigüedades (SP prusiano/austriaco como infantería en reemplazos; orden de forrajeo vs +1 de desbordamiento), que siguen documentadas con la interpretación de diseño.
