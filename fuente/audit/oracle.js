@@ -148,8 +148,8 @@ function ruleInfo(S, r, ctx) {
     var wv = cur.wmod ? cur.wmod[sd] : 0;
     var lead = 0; if (sd === 'RU') { var ldsA = SS.areas[a].ld.filter(function (l) { return SS.leaders[l].side === 'RU'; }); var best = null, bs = -1; ldsA.forEach(function (l) { var st = D.leaders[l].stars; if (st > bs) { bs = st; best = l; } }); var tiedT = ldsA.filter(function (l) { return D.leaders[l].stars === bs; }); if (tiedT.indexOf('tormasov') >= 0 && (tiedT.length === 1 || (SS.areas[a].cmd && SS.areas[a].cmd.RU === 'tormasov'))) lead = -2; }
     else if (SS.areas[a].ld.indexOf('murat') >= 0) lead = +1;
-    var expSize = sp + SS.areas[a].dev - (D.nodes[a].keyCity ? 3 : 0) + wv + lead;
-    var cardFx = (flags.attMod && flags.attMod[sd]) || flags.devMult || (SS.ev && SS.ev.devMult);
+    var dvm = ((SS.ev && SS.ev.devMult) || 1) * (flags.devMult || 1); var expSize = sp + SS.areas[a].dev * dvm - (D.nodes[a].keyCity ? 3 : 0) + wv + lead;
+    var cardFx = (flags.attMod && flags.attMod[sd]);
     if (!cardFx && mod !== expSize) viol('ATT-SIZE', 'tamaño modificado: motor ' + mod + ' oráculo ' + expSize + ' (SP ' + sp + ', dev ' + SS.areas[a].dev + ', ciudad ' + (D.nodes[a].keyCity ? 1 : 0) + ', clima ' + wv + ', líder ' + lead + ') en ' + m[1], ctx); else if (!cardFx) ok('ATT-SIZE');
     // nº de SP
     if (sp !== nSP(S, a, sd)) viol('ATT-SP', 'SP informados ' + sp + ' ≠ presentes ' + nSP(S, a, sd) + ' en ' + m[1], ctx); else ok('ATT-SP');
@@ -276,7 +276,7 @@ function ruleBattleTable(S, r, ctx) {
       var rg = bcRange(b.snap, b, sd, b.cards, b.snap.init);
       var unmod = allc.some(function (id) { return CANCEL[id] || id === 'FR32' || id === 'RU40'; });
       if (unmod) { allc.forEach(function (id) { BCSKIP[id] = (BCSKIP[id] || 0) + 1; }); }
-      else if (cv < rg.lo - 1e-9 || cv > rg.hi + 1e-9) viol('BAT-CV-CARD', sd + ' valor de combate motor ' + cv + ' fuera del rango del oráculo [' + rg.lo + ', ' + rg.hi + '] con cartas ' + allc.join(','), ctx);
+      else if (cv < rg.lo - 1e-9 || cv > rg.hi + 1e-9) viol('BAT-CV-CARD', (process.env.DBGX ? JSON.stringify({dbg: rg.dbg, g: units(S, b.a, b.atk).map(function (u) { return [u.id, u.t, u.f, u.entFrom, u.attacker]; }), ent: S.areas[b.a].ent}) : '') + sd + ' valor de combate motor ' + cv + ' fuera del rango del oráculo [' + rg.lo + ', ' + rg.hi + '] con cartas ' + allc.join(','), ctx);
       else ok('BAT-CV-CARD');
     }
     if (b && b.snap && !b.cvDone) {
@@ -319,8 +319,11 @@ function ruleOps(S, r, ctx) { }
 // Iniciativa (reglamento paso 7): +1 al jugador con iniciativa si gana y el perdedor sufrió MÁS pérdidas reales que el nivel; −1 si pierde (cualquier nº)
 function ruleInitCheck(S, r, ctx) {
   var t = r.title || '';
-  if (pendInit && (/^Batalla en /.test(t) || /^Atrición en /.test(t) || /Inicia el turno/.test(t) || /Fase de recursos/.test(t))) {
+  if (pendInit && (/^Batalla en /.test(t) || (/^Evento (jugado|obligatorio)$/.test(t) && !/Retaguardia/.test(String(r.text || ''))) || /^Incursión cosaca/.test(t) || /^Atrición en /.test(t) || /Inicia el turno/.test(t) || /Fase de recursos/.test(t))) {
     var e = pendInit; pendInit = null;
+    if (/Fase de recursos/.test(t) && /reglas especiales de invierno/.test(String(r.text || ''))) {   // el texto ya refleja el desplazamiento de invierno (+1 a favor de Rusia)
+      if (e.side === 'RU') { if (e.n < 4) e.n++; } else if (e.n > 1) e.n--; else { e.side = 'RU'; e.n = 1; }
+    }
     if (S.init.side !== e.side || S.init.n !== e.n) viol('INIT', 'iniciativa tras batalla en ' + D.nodes[e.a].name + ': motor ' + S.init.side + ' ' + S.init.n + ' oráculo ' + e.side + ' ' + e.n + ' (ganador ' + e.w + ', pérdidas reales del perdedor ' + e.lossL + ')', ctx); else ok('INIT');
   }
   if (t === 'Resultado de la batalla' && cur.battle && cur.battle.plain && cur.battle.suf && cur.battle.winner) {
@@ -338,9 +341,11 @@ function oMoveIllegal(S, r, ans) {
   var side = r.side, a0 = r.area, us = ans.units.map(function (id) { return S.units[id]; });
   if (us.some(function (u) { return !u || u.side !== side || u.a !== a0; })) return 'SP no está en el área o no es del bando';
   if (!(ans.leaders && ans.leaders.length) && us.length > 4) return 'más de 4 SP sin líder';
+  if (ans.leaders && ans.leaders.length && ans.leaders.every(function (l) { return l === 'platov'; }) && us.filter(function (u) { return u.t !== 'C' && u.t !== 'K'; }).length > 4) return 'Platov solo manda Caballería y Cosacos (máx. 4 SP de otro tipo)';
   var fast = S.turnFlags && S.turnFlags.fastMarch && S.turnFlags.fastMarch[side];
   var sp = 99; us.forEach(function (u) { var cav = (u.t === 'C' || u.t === 'K') && u.f; var v = r.forced ? (cav ? 3 : 2) : (cav ? 2 : 1); if (!r.forced && fast) v = Math.max(v, 2); sp = Math.min(sp, v); });
   if (S.turnFlags && S.turnFlags.maxMove1 && sp > 1) sp = 1;
+  if (S.turnFlags && S.turnFlags.maxMove1Side && S.turnFlags.maxMove1Side[side] && sp > 1) sp = 1;
   if (ans.path.length > sp) return 'ruta ' + ans.path.length + ' > velocidad ' + sp;
   var enemy = side === 'FR' ? 'RU' : 'FR', cur = a0, enemyHere = nSP(S, a0, enemy);
   if (enemyHere > 0 && us.length > nSP(S, a0, side) - enemyHere) return 'SP fijados por el enemigo';
@@ -353,7 +358,12 @@ function oMoveIllegal(S, r, ans) {
   }
   return null;
 }
+var lastFMo = null;
 function ruleMove(S, r, ans, ctx) {
+  if (r.forced && r.side === 'FR' && ans && ans.units && ans.path && ans.path.length && !r.join) {
+    var tk = 0, cu = r.area; ans.path.forEach(function (p) { adj[cu].forEach(function (c) { if (c.to === p && c.track) tk = tk + 0; }); var c1 = adj[cu].filter(function (c) { return c.to === p; })[0]; if (c1 && c1.track) tk++; cu = p; });
+    lastFMo = { ids: ans.units.slice(), dest: ans.path[ans.path.length - 1], tracks: tk };
+  }
   var why = oMoveIllegal(S, r, ans); if (why === null) { ok('MOVE'); return; }
   var eng = G.checkMove(S, r.side, r.area, ans, r.forced);
   if (eng && eng.ok) viol('MOVE', 'el oráculo ve movimiento ilegal (' + why + ') pero el motor lo acepta', ctx);
@@ -493,6 +503,7 @@ function extraReplCheck(S, ctx) {
       var ldr = A.ld.some(function (l) { return S.leaders[l].side === sd; });
       var city = A.ctrl === sd && (N.keyCity || A.depot === sd);
       var sup = oSupplyDist(S, sd, p.a) <= 5;
+      if (process.env.DBGX && !((ldr || city) && sup)) console.log('LOG', L.slice(Math.max(0, i - 3), i + 2).join(' || '), '| areas ld', JSON.stringify(A.ld), 'ctrl', A.ctrl, 'units', JSON.stringify(A.u.map(function (id) { return S.units[id].side + S.units[id].t; })));
       if (!((ldr || city) && sup)) viol('RES-EXTRA', sd + ' coloca reemplazo en ' + N.name + ' (líder ' + ldr + ', ciudad/depósito ' + !!city + ', suministro ' + sup + ')', ctx); else ok('RES-EXTRA');
     });
   }
@@ -515,9 +526,10 @@ var CARDFX = {
   RU22: function (S) { return { vp: ['RU', 1], init: S.init.side === 'FR' ? ['RU', 1] : null }; },
   RU48: function () { return { init: ['RU', 1] }; }
 };
+var BOOST = process.env.BOOST ? process.env.BOOST.split(',').reduce(function (m, k) { m[k] = 1; return m; }, {}) : null;
 var pendCard = null, cardPlays = {}, everPlayed = {};
 function cardCheckRequest(S, r, ctx) {
-  if (pendCard && !(r.k === 'info' && r.card === pendCard.id)) {
+  if (pendCard && !CARDFXALLOW[r.k] && !(r.k === 'info' && (r.card === pendCard.id || (r.title === 'Evento obligatorio' && !CARDFX[r.card])))) {   // un robo dentro del efecto puede disparar un evento obligatorio antes de aplicar PV/iniciativa
     var p = pendCard; pendCard = null;
     var fx = p.fx; var vpE = vpModelCopy(p.vp), okv = true;
     if (fx.vp) { oVPShift(vpE, fx.vp[0], fx.vp[1]); }
@@ -546,6 +558,464 @@ function cardPileCheck(S, ctx) {   // al comenzar un turno, toda carta jugada es
   pilePending = [];
 }
 
+
+// ---------- CARTAS NO DE BATALLA: diferencia de estado antes/después del efecto (transcrito del texto de la carta) ----------
+var nmA = function (nm) { return D.nodes.findIndex(function (n) { return n.nameEn === nm; }); };
+function fxSnap(S, sup) {
+  var u = {}; for (var id in S.units) { var x = S.units[id]; u[id] = { side: x.side, t: x.t, f: x.f, a: x.a }; }
+  var L = {}; for (var l in S.leaders) L[l] = { a: S.leaders[l].a, side: S.leaders[l].side };
+  var dep = {}; S.areas.forEach(function (ar, i) { if (ar.depot) dep[i] = ar.depot; });
+  return { u: u, L: L, dep: dep, vp: { side: S.vp.side, n: S.vp.n }, month: S.month, ctrl: S.areas.map(function (a) { return a.ctrl; }), frCas: clone(S.frCas || {}), dev: S.areas.map(function (a) { return a.dev; }), ord: S.areas.map(function (A) { return A.orders.map(function (o) { return o.side + o.type; }); }), hand: { FR: S.hand.FR.length, RU: S.hand.RU.length }, init: { side: S.init.side, n: S.init.n }, sup: sup ? S.areas.map(function (A, i) { return oSupplyDist(S, 'RU', i) <= 5; }) : null, ldr: S.areas.map(function (A) { return A.ld.slice(); }), sp: clone((S.turnFlags && S.turnFlags.supplyPlus) || {}), nOrd: S.areas.reduce(function (m, A) { A.orders.forEach(function (o) { m[o.side + o.type] = (m[o.side + o.type] || 0) + 1; }); return m; }, {}) };
+}
+function fxAdded(a0, a1) { var r = []; for (var id in a1.u) if (!a0.u[id]) r.push(a1.u[id]); return r; }
+function fxPoolFree(s0, side, t) { var used = 0; for (var id in s0.u) if (s0.u[id].side === side && s0.u[id].t === t) used++; if (side === 'FR') used += (s0.frCas[t] || 0); return Math.max(0, (MAXSP[side][t] || 0) - used); }
+function fxOcc(s0, a, side) { for (var id in s0.u) if (s0.u[id].a === a && s0.u[id].side === side) return true; return false; }
+function fxCnt(s0, a, side) { var n = 0; for (var id in s0.u) if (s0.u[id].a === a && s0.u[id].side === side) n++; return n; }
+function fxWithin1(a, list) { return list.some(function (b) { return a === b || adj[b].some(function (c) { return c.to === a; }); }); }
+var offmapOf = function (a) { return D.nodes[a].offmap; };
+// legalidad al jugarse (texto «Play …»): función(S) -> true si el texto lo permite
+var CARDLEGAL = {
+  FR5: function (S) { var l = S.leaders.napoleon; return !!l && ['Kovno', 'Vilna', 'Vitebsk'].some(function (n) { return l.a === nmA(n); }); },
+  FR15: function (S) { return occOf(S, 'Moscow'); },
+  FR19: function (S) { return S.month >= 8; }, FR20: function (S) { return S.month >= 9; },
+  RU15: function (S) { return ctrlOf(S, 'Moscow') === 'FR'; },
+  RU16: function (S) { return S.month >= 8; }, RU17: function (S) { return S.month >= 8; }, RU18: function (S) { return S.month >= 8; },
+  FR48: function (S) { return true; }, RU52: function (S) { return true; }
+};
+// efecto: función(s0, s1) -> texto de violación o null
+var CARDDIFF = {
+  FR5: function (a, b) { var ad = fxAdded(a, b).filter(function (u) { return u.side === 'FR'; }); var want = Math.min(2, fxPoolFree(a, 'FR', 'I')); var nap = a.L.napoleon.a;
+    if (ad.length !== want || ad.some(function (u) { return u.t !== 'I' || !u.f || u.a !== nap; })) return 'añade ' + ad.length + ' SP FR (' + ad.map(function (u) { return u.t + (u.f ? 'f' : 'a') + '@' + u.a; }).join(',') + ') ≠ ' + want + ' infantería frescos en el área de Napoleón (' + nap + ')'; },
+  FR17: function (a, b) { var ad = fxAdded(a, b).filter(function (u) { return u.side === 'FR'; }); var want = Math.min(1, fxPoolFree(a, 'FR', 'I'));
+    if (ad.length !== want || ad.some(function (u) { return u.t !== 'I' || !u.f; })) return 'añade ' + ad.length + ' SP ≠ ' + want + ' infantería fresca';
+    if (ad.length) { var ar = ad[0].a; if (!fxOcc(a, ar, 'FR')) return 'SP colocado en área no ocupada por Francia (' + ar + ')'; if (a.L.davout.a !== -2 && b.L.davout.a !== ar) return 'Davout no está en el área del SP colocado'; } },
+  FR19: function (a, b) { return fxCorps(a, b, 4); }, FR20: function (a, b) { return fxCorps(a, b, 5); },
+  RU3: function (a, b) { var ad = fxAdded(a, b).filter(function (u) { return u.side === 'RU'; }); var want = 0, byA = {}; ad.forEach(function (u) { byA[u.a] = (byA[u.a] || 0) + 1; if (u.t !== 'I' || u.f) byA.bad = 1; });
+    var free = fxPoolFree(a, 'RU', 'I'); ['Moscow', 'Kaluga', 'Smolensk', 'Pskov', 'Kiev'].forEach(function (z) { var i = nmA(z); if (a.ctrl[i] === 'RU') { var k = Math.min(2, free); free -= k; want += k; if ((byA[i] || 0) !== k) byA.mis = (byA.mis || '') + z + ':' + (byA[i] || 0) + '/' + k + ' '; } });
+    if (byA.bad || byA.mis || ad.length !== want) return 'colocación incorrecta: ' + (byA.mis || '') + (byA.bad ? ' (tipo/estado)' : '') + ' total ' + ad.length + ' vs ' + want; },
+  RU16: function (a, b) { var ad = fxAdded(a, b).filter(function (u) { return u.side === 'RU'; }); var best = 0, l = []; for (var i = 0; i < D.nodes.length; i++) { var c = fxCnt(a, i, 'RU'); if (c > best) { best = c; l = [i]; } else if (c === best && c > 0) l.push(i); }
+    var k = b.L.kutuzov.a; if (l.indexOf(k) < 0) return 'Kutuzov en ' + k + ' que no es un área con más SP rusos ' + JSON.stringify(l);
+    var wi = Math.min(1, fxPoolFree(a, 'RU', 'I')), wk = Math.min(1, fxPoolFree(a, 'RU', 'K')); var ni = ad.filter(function (u) { return u.t === 'I' && u.f && u.a === k; }).length, nk = ad.filter(function (u) { return u.t === 'K' && u.f && u.a === k; }).length;
+    if (ni !== wi || nk !== wk || ad.length !== wi + wk) return 'SP colocados ' + ad.length + ' (I' + ni + ' K' + nk + ') ≠ 1 infantería + 1 cosaco con Kutuzov'; },
+  RU17: function (a, b) { var ad = fxAdded(a, b).filter(function (u) { return u.side === 'RU'; }); var want = Math.min(3, fxPoolFree(a, 'RU', 'I')); var src = ['Riga', 'Livonia', 'Pskov'].map(nmA);
+    var bad = ad.filter(function (u) { return u.t !== 'I' || !u.f || a.ctrl[u.a] !== 'RU' || !fxWithin1(u.a, src) || (offmapOf(u.a) === 'FR'); });
+    if (ad.length !== want || bad.length) return 'colocados ' + ad.length + ' ≠ ' + want + ', fuera de regla: ' + bad.map(function (u) { return u.t + '@' + u.a; }).join(','); },
+  RU18: function (a, b) { var ad = fxAdded(a, b).filter(function (u) { return u.side === 'RU'; }); var ok2 = [nmA('Ukraine'), nmA('Moldavia')]; var want = Math.min(3, fxPoolFree(a, 'RU', 'I'));
+    if (ok2.indexOf(b.L.chichagov.a) < 0) return 'Chichagov en ' + b.L.chichagov.a + ' (no Ucrania/Moldavia)';
+    if (ad.length !== want || ad.some(function (u) { return u.t !== 'I' || !u.f || ok2.indexOf(u.a) < 0; })) return 'colocados ' + ad.length + ' ≠ ' + want + ' infantería en Ucrania/Moldavia'; },
+  RU19: function (a, b) { if (b.L.alexander.a !== -2) return 'Alejandro no eliminado'; if (fxAdded(a, b).length) return 'añade SP'; },
+  FR24: function (a, b) { if (b.L.jerome.a !== -2) return 'Jerónimo no eliminado'; var n0 = Object.keys(a.u).length, n1 = Object.keys(b.u).length; if (n1 < n0) return 'los SP no deben retirarse'; },
+  FR48: function (a, b) { if (b.L.napoleon.a !== -2) return 'Napoleón no eliminado'; },
+  RU52: function (a, b) { if (a.L.kutuzov.a >= 0 && b.L.barclay.a !== -2) return 'Barclay no eliminado con Kutuzov en el mapa'; if (a.L.kutuzov.a < 0 && b.L.barclay.a !== a.L.barclay.a) return 'Barclay eliminado sin Kutuzov en el mapa'; }
+};
+
+// ----- 4.ª pasada: cartas de evento no de batalla restantes -----
+function fxLoss(a, b, side, areaOk, typeOk) {   // pérdidas de atrición equivalentes: fresco→agotado = 1; agotado eliminado = 0,5 (2 agotados = 1 pérdida); fresco eliminado = 1,5 (agotado y luego eliminado)
+  var loss = 0, bad = '';
+  for (var id in a.u) { var x = a.u[id]; if (x.side !== side) continue; var y = b.u[id];
+    var touched = !y || (x.f && !y.f);
+    if (touched && (!areaOk(x.a) || !typeOk(x.t))) bad += 'SP ' + id + ' (' + x.t + '@' + x.a + ') fuera de lo permitido; ';
+    if (!y) loss += x.f ? 1.5 : 0.5; else if (x.f && !y.f) loss += 1; else if (!x.f && y.f) bad += 'SP ' + id + ' reagrupado; ';
+  }
+  return { loss: loss, bad: bad };
+}
+function fxPossibleLoss(s, side, areaOk, typeOk, pooled) {   // máximo de pérdidas aplicables (voraz: agotar frescos primero, luego eliminar de 2 en 2)
+  var by = {}; for (var id in s.u) { var x = s.u[id]; if (x.side === side && x.a >= 0 && areaOk(x.a) && typeOk(x.t)) { var k = pooled ? 'all' : x.a; by[k] = by[k] || { f: 0, e: 0 }; if (x.f) by[k].f++; else by[k].e++; } }
+  var tot = 0; for (var k2 in by) tot += by[k2].f + Math.floor((by[k2].f + by[k2].e) / 2); return tot;
+}
+function fxFlipped(a, b, side) { var r = []; for (var id in a.u) { var x = a.u[id], y = b.u[id]; if (x.side === side && y && !x.f && y.f) r.push({ id: id, t: x.t, a: x.a }); } return r; }
+function fxGone(a, b, side) { var r = []; for (var id in a.u) { if (a.u[id].side === side && !b.u[id]) r.push({ id: id, t: a.u[id].t, f: a.u[id].f, a: a.u[id].a }); } return r; }
+function fxDepGone(a, b, side) { var r = []; for (var k in a.dep) if (a.dep[k] === side && b.dep[k] !== side) r.push(+k); return r; }
+function fxDepNew(a, b) { var r = []; for (var k in b.dep) if (!a.dep[k]) r.push(+k); return r; }
+function fxOrd(s, a, key) { return s.ord[a].filter(function (o) { return o === key; }).length; }
+var isInfO = function (t) { return t === 'I' || t === 'P' || t === 'A'; };
+CARDDIFF.FR39 = function (a, b) {
+  var devOk = function (i) { return a.dev[i] > 0; }, any = function () { return true; };
+  var r = fxLoss(a, b, 'FR', devOk, any);
+  if (r.bad) return r.bad; var want = Math.min(2, fxPossibleLoss(a, 'FR', devOk, any, false));
+  if (r.loss !== want) return (process.env.DBGX ? JSON.stringify(a.dev.map(function (d, i) { return d > 0 ? [i, d, Object.keys(a.u).filter(function (k) { return a.u[k].a === i && a.u[k].side === 'FR'; }).map(function (k) { return (a.u[k].f ? 'f' : 'e') + a.u[k].t; }), Object.keys(b.u).filter(function (k) { return b.u[k].a === i && b.u[k].side === 'FR'; }).map(function (k) { return (b.u[k].f ? 'f' : 'e') + b.u[k].t; })] : null; }).filter(Boolean)) : '') + 'pérdidas ' + r.loss + ' ≠ ' + want + ' (2 pérdidas de atrición en áreas con devastación)'; };
+CARDDIFF.FR40 = function (a, b) {
+  var n = Object.keys(a.dep).filter(function (k) { return a.dep[k] === 'FR'; }).length;
+  var gone = fxDepGone(a, b, 'FR');
+  if (n < 4) { if (gone.length) return 'retira depósitos con menos de 4'; return; }
+  var exp = Object.keys(a.dep).filter(function (k) { return a.dep[k] === 'FR' && !fxOcc(a, +k, 'FR'); }).map(Number).sort(function (x, y) { return x - y; });
+  if (JSON.stringify(gone.sort(function (x, y) { return x - y; })) !== JSON.stringify(exp)) return 'depósitos retirados ' + JSON.stringify(gone) + ' ≠ desocupados ' + JSON.stringify(exp);
+};
+CARDDIFF.FR44 = function (a, b) {
+  var gone = fxDepGone(a, b, 'FR'), n = Object.keys(a.dep).filter(function (k) { return a.dep[k] === 'FR'; }).length;
+  if (n === 0 ? gone.length !== 0 : gone.length !== 1) return 'depósitos retirados ' + gone.length + ' (había ' + n + ')';
+  var fl = fxFlipped(a, b, 'FR');
+  if (gone.length) { var ex = 0; for (var id in a.u) if (a.u[id].side === 'FR' && a.u[id].a === gone[0] && !a.u[id].f) ex++; if (fl.length !== Math.min(1, ex) || fl.some(function (u) { return u.a !== gone[0]; })) return 'reagrupados ' + fl.length + ' (agotados allí ' + ex + ')'; }
+  else if (fl.length) return 'reagrupa sin depósito';
+  if (b.hand.FR !== a.hand.FR + 1 && !(b.hand.FR >= a.hand.FR)) return 'no roba carta'; };
+CARDDIFF.FR45 = function (a, b) {
+  var gone = fxDepGone(a, b, 'FR'); if (gone.length !== 1) return 'depósitos retirados ' + gone.length + ' ≠ 1';
+  var fl = fxFlipped(a, b, 'FR'), exI = 0; for (var id in a.u) if (a.u[id].side === 'FR' && a.u[id].a === gone[0] && !a.u[id].f && isInfO(a.u[id].t)) exI++;
+  if (fl.length !== Math.min(2, exI) && fl.length > Math.min(2, exI)) return 'reagrupados ' + fl.length + ' > ' + Math.min(2, exI);
+  if (fl.some(function (u) { return u.a !== gone[0] || !isInfO(u.t); })) return 'reagrupa SP que no es infantería o fuera del área del depósito'; };
+CARDDIFF.RU10 = function (a, b) {
+  var ie = a.init.side === 'FR' ? oInitApply(a.init, 'RU', 1) : a.init;
+  if (ie.side !== b.init.side || ie.n !== b.init.n) return 'iniciativa ' + b.init.side + b.init.n + ' ≠ ' + ie.side + ie.n;
+  var ch = 0; for (var i = 0; i < a.dev.length; i++) { var d = b.dev[i] - a.dev[i]; if (d < 0 || d > 1) return 'devastación de ' + D.nodes[i].name + ' cambia ' + d; if (d === 1) { ch++; var near = fxOcc(a, i, 'RU') || adj[i].some(function (c) { return fxOcc(a, c.to, 'RU'); }); if (!near) return 'devastación en ' + D.nodes[i].name + ' sin SP rusos ni adyacentes'; } }
+  if (ch > 5) return 'devastación en ' + ch + ' áreas (máx. 5)'; };
+CARDDIFF.RU13 = function (a, b) {
+  var mv = []; for (var id in a.u) { var x = a.u[id], y = b.u[id]; if (x.side === 'RU' && y && x.a !== y.a) mv.push({ id: id, from: x.a, to: y.a }); }
+  if (mv.length > 5) return 'mueve ' + mv.length + ' SP (máx. 5)';
+  for (var q = 0; q < mv.length; q++) { var m = mv[q];
+    if (a.ldr[m.from].some(function (l) { return a.L[l].side === 'RU'; })) return 'SP ' + m.id + ' estaba con un líder';
+    if (!a.sup[m.from]) return 'SP ' + m.id + ' no estaba en suministro';
+    if (!a.ldr[m.to].some(function (l) { return a.L[l].side === 'RU'; })) return 'destino sin líder ruso';
+    if (!a.sup[m.to]) return 'destino fuera de suministro'; }
+};
+CARDDIFF.RU20 = function (a, b) {
+  var ie = oInitApply(a.init, 'RU', 1); if (ie.side !== b.init.side || ie.n !== b.init.n) return 'iniciativa ' + b.init.side + b.init.n + ' ≠ ' + ie.side + ie.n;
+  var added = 0; for (var i = 0; i < a.ord.length; i++) { var d = fxOrd(b, i, 'RUCR') - fxOrd(a, i, 'RUCR'); if (d < 0) return 'quita órdenes CR'; if (d > 0) { added += d; var k = 0; for (var id in a.u) if (a.u[id].side === 'RU' && a.u[id].t === 'K' && a.u[id].a === i) k++; if (!k) return 'orden CR en ' + D.nodes[i].name + ' sin cosaco'; } }
+  if (added > 2) return 'coloca ' + added + ' órdenes CR (máx. 2)'; };
+CARDDIFF.RU30 = function (a, b) {
+  for (var i = 0; i < b.ord.length; i++) if (fxOrd(b, i, 'FRFG') || fxOrd(b, i, 'RUFG')) return 'quedan órdenes de Forrajeo en ' + D.nodes[i].name;
+  for (var j = 0; j < a.ord.length; j++) if (b.ord[j].length !== a.ord[j].length - fxOrd(a, j, 'FRFG') - fxOrd(a, j, 'RUFG')) return 'retira otras órdenes en ' + D.nodes[j].name; };
+CARDDIFF.RU43 = function (a, b) {
+  var cav = function (t) { return t === 'C'; }, anyA = function () { return true; };
+  var r = fxLoss(a, b, 'FR', anyA, cav); if (r.bad) return r.bad;
+  var maxL = Math.min(2, fxPossibleLoss(a, 'FR', anyA, cav, true)); if (r.loss > 2 + 1e-9 || r.loss < maxL - 1e-9) return 'pérdidas de atrición ' + r.loss + ' ≠ ' + maxL + ' sobre caballería francesa'; };
+CARDDIFF.RU44 = function (a, b) {
+  var g = fxGone(a, b, 'FR'); if (g.length > 4) return 'elimina ' + g.length + ' SP (máx. 4)';
+  if (g.some(function (u) { return u.f || a.dev[u.a] < 2; })) return 'elimina SP fresco o en área con devastación <2: ' + g.map(function (u) { return u.t + (u.f ? 'f' : 'a') + '@' + u.a + 'd' + a.dev[u.a]; }).join(','); };
+CARDDIFF.RU48 = function (a, b) {
+  var ie = oInitApply(a.init, 'RU', 1); if (ie.side !== b.init.side || ie.n !== b.init.n) return 'iniciativa ' + b.init.side + b.init.n + ' ≠ ' + ie.side + ie.n;
+  var ch = []; for (var i = 0; i < a.ord.length; i++) if (a.ord[i].length !== b.ord[i].length) ch.push(i);
+  if (ch.length > 1) return 'cambia órdenes en más de un área';
+  if (ch.length === 1) { var i2 = ch[0], want = a.ord[i2].filter(function (o) { return !/^FR(DF|FG|PD)$/.test(o); }).length; if (b.ord[i2].length !== want) return 'quedan órdenes FR DF/FG/PD en ' + D.nodes[i2].name; } };
+CARDDIFF.RU49 = function (a, b) {
+  var seen = {}; for (var i = 0; i < a.ord.length; i++) if (Object.keys(a.u).some(function (id) { return a.u[id].side === 'RU' && a.u[id].t === 'K' && a.u[id].a === i; })) adj[i].forEach(function (c) { if (fxOcc(a, c.to, 'FR')) seen[c.to] = 1; });
+  var gone = fxGone(a, b, 'FR'); var byA = {}; gone.forEach(function (u) { if (u.f) byA.badf = 1; byA[u.a] = (byA[u.a] || 0) + 1; });
+  if (byA.badf) return 'elimina SP fresco';
+  for (var k in byA) { if (k === 'badf') continue; if (!seen[k]) return 'elimina SP en área no adyacente a cosacos: ' + D.nodes[k].name; if (byA[k] > 1) return 'elimina más de 1 SP en ' + D.nodes[k].name; }
+  for (var s2 in seen) { var exCnt = 0; for (var id in a.u) if (a.u[id].side === 'FR' && a.u[id].a === +s2 && !a.u[id].f) exCnt++; if (exCnt > 0 && byA[s2] !== 1) return 'no elimina 1 agotado en ' + D.nodes[s2].name; if (b.ord[+s2].indexOf('FRFG') >= 0) return 'no retira Forrajeo en ' + D.nodes[s2].name; } };
+
+function fxNewOrd(a, b, key) { var r = []; for (var i = 0; i < a.ord.length; i++) { var d = fxOrd(b, i, key) - fxOrd(a, i, key); if (d < 0) r.push({ a: i, d: d }); else for (var k = 0; k < d; k++) r.push({ a: i, d: 1 }); } return r; }
+CARDDIFF.RU2 = function (a, b) {
+  var n = fxNewOrd(a, b, 'RUEV'); if (n.some(function (x) { return x.d < 0; })) return 'quita órdenes EV';
+  var room = Math.max(0, (OCNT.RU.EV || 0) - (a.nOrd.RUEV || 0)); if (n.length > 2 || n.length < Math.min(2, room) && n.length > room) return 'coloca ' + n.length + ' órdenes de Evadir (máx. 2, disponibles ' + room + ')'; };
+CARDDIFF.RU29 = function (a, b) {
+  var n = fxNewOrd(a, b, 'RUEV'); if (n.some(function (x) { return x.d < 0; })) return 'quita órdenes EV'; if (n.length > 2) return 'coloca ' + n.length + ' órdenes de Evadir (máx. 2)';
+  var bad = n.filter(function (x) { return !Object.keys(a.u).some(function (id) { var u = a.u[id]; return u.side === 'RU' && u.a === x.a && (u.t === 'C' || u.t === 'K'); }); });
+  if (bad.length) return 'orden EV en ' + D.nodes[bad[0].a].name + ' sin caballería/cosacos rusos'; };
+CARDDIFF.RU24 = function (a, b) {
+  for (var id in a.u) if (!b.u[id] || a.u[id].a !== b.u[id].a) return 'los SP no deben moverse con los líderes';
+  for (var l in a.L) if (a.L[l].side === 'RU' && a.L[l].a !== b.L[l].a && a.L[l].a >= 0) { if (!a.sup[a.L[l].a]) return l + ' sale de un área fuera de suministro'; if (b.L[l].a < 0 || !a.sup[b.L[l].a]) return l + ' termina fuera de suministro'; }
+  for (var l2 in a.L) if (a.L[l2].side === 'FR' && a.L[l2].a !== b.L[l2].a) return 'mueve un líder francés'; };
+CARDDIFF.RU21 = function (a, b) {
+  var g = fxDepGone(a, b, 'FR'), spd = (b.sp.FR || 0) - (a.sp.FR || 0), n = Object.keys(a.dep).filter(function (k) { return a.dep[k] === 'FR'; }).length;
+  if (g.length === 1 && spd === 0) return; if (g.length === 0 && spd === 1) return;
+  return 'efecto: depósitos retirados ' + g.length + ', +distancia ' + spd + ' (debe ser exactamente uno de los dos; depósitos FR ' + n + ')'; };
+CARDDIFF.FR37 = function (a, b) {
+  var fl = fxFlipped(a, b, 'FR'); if (fl.length > 2) return 'reagrupa ' + fl.length + ' SP (máx. 2)'; if (fl.some(function (u) { return !isInfO(u.t); })) return 'reagrupa SP que no es infantería'; };
+function fxCorps(a, b, n) { var ad = fxAdded(a, b).filter(function (u) { return u.side === 'FR'; }); var want = Math.min(n, fxPoolFree(a, 'FR', 'I')); if (ad.length !== want) return 'añade ' + ad.length + ' ≠ ' + want + ' infantería';
+  if (ad.some(function (u) { return u.t !== 'I' || !u.f; })) return 'SP no frescos o no infantería'; if (ad.length) { var ar = ad[0].a; if (ad.some(function (u) { return u.a !== ar; })) return 'SP repartidos en varias áreas'; var nd = D.nodes[ar]; if (!(nd.offmap === 'FR' || (nd.keyCity && a.ctrl[ar] === 'FR'))) return 'área ' + ar + ' no es ciudad clave controlada por Francia ni fuera del mapa FR'; } }
+var pendFx = null, CARDFXALLOW = { chooseArea: 1, chooseAreas: 1, chooseUnit: 1, rally: 1, removeDepots: 1, discardCard: 1, attLoss: 1, garrison: 1, choose2: 1 };
+function fxCheckRequest(S, r, ctx) {
+  if (pendFx && !CARDFXALLOW[r.k] && !(r.k === 'info' && (r.card === pendFx.id || /Recuperación|roba|Roba|carta/.test((r.title || '') + (r.text || '').slice(0, 60))))) {
+    var p = pendFx; pendFx = null; var msg = CARDDIFF[p.id](p.s0, fxSnap(S));
+    if (msg) viol('CARD-FX', p.id + ': ' + msg + (process.env.DBGX ? ' @' + r.k + ':' + (r.title || r.why || '') + ' RING=' + RING.slice(-5).join(' || ').slice(0, 900) : ''), ctx); else ok('CARD-FX');
+  }
+  if (r.k === 'info' && r.card && /^Evento (jugado|obligatorio)$/.test(r.title || '') && !/Retaguardia/.test(r.text)) {
+    var id = r.card;
+    if (CARDLEGAL[id]) { if (!CARDLEGAL[id](S)) viol('CARD-LEGAL', id + ' jugada cuando el texto de la carta no lo permite', ctx); else ok('CARD-LEGAL'); }
+    if (CARDDIFF[id]) pendFx = { id: id, s0: fxSnap(S, id === 'RU13' || id === 'RU24') };
+  }
+}
+
+// ---------- ÓRDENES: número, límites de marcadores, colocación (reglamento pasos 2-4; marcadores del módulo VASSAL) ----------
+var OCNT = { FR: { CP: 1, DF: 1, DM: 4, EV: 3, FG: 3, FM: 5, MA: 5, PD: 1, RA: 2 }, RU: { DF: 2, CP: 2, CR: 2, DM: 4, EV: 4, FG: 2, FM: 4, MA: 5, PD: 1, RA: 2 } };
+var ordT = { ops: { FR: 0, RU: 0 }, adj: { FR: 0, RU: 0 } };
+function ordInfo(S, r, ctx) {
+  var t = r.title || '', x = String(r.text || '');
+  if (/Inicia el turno/.test(x)) ordT = { ops: { FR: 0, RU: 0 }, adj: { FR: 0, RU: 0 } };
+  if (t === 'Cartas de OPS reveladas') {
+    ['FR', 'RU'].forEach(function (sd) { var nm = sd === 'FR' ? 'Francia' : 'Rusia'; var m = new RegExp(nm + ': (.+?) \\((\\d+)( OPS\\)|\\))').exec(x); if (m) { ordT.ops[sd] = +m[2];
+      var byName = Object.keys(D.cards).filter(function (k) { return D.cards[k].name === m[1] && D.cards[k].side === sd; }); if (byName.length && !byName.some(function (k) { return D.cards[k].ops === +m[2]; })) viol('ORD-OPS', 'OPS de «' + m[1] + '»: motor ' + m[2] + ' ≠ carta ' + D.cards[byName[0]].ops, ctx); else ok('ORD-OPS'); } });
+  }
+  if (r.card && /^Evento (jugado|obligatorio)$/.test(t)) {
+    if (r.card === 'FR42') { ordT.adj.FR -= 2; ordT.adj.RU -= 2; }
+    if (r.card === 'RU14') ordT.adj.FR -= 2;
+    if (r.card === 'RU11') ordT.adj.RU += 2;
+  }
+}
+function ordCheckRequest(S, r, ctx) {
+  if (r.k === 'info' && /Inicia el turno/.test(r.text || '')) {   // «conexión usada por el enemigo para entrar» solo dura el turno en que se usó
+    var stale = 0; S.areas.forEach(function (A) { if (A.ent) for (var sd in A.ent) stale += A.ent[sd].length; });
+    if (stale) viol('ENT-STALE', 'quedan ' + stale + ' conexiones de entrada registradas de turnos anteriores (bloquean evasión/marcha sin motivo)', ctx); else ok('ENT-STALE');
+  }
+  if (r.k === 'selectOrders') {
+    var want = Math.max(0, ordT.ops[r.side] + 2 + ordT.adj[r.side]);
+    if (r.n !== want) viol('ORD-N', r.side + ': órdenes a elegir ' + r.n + ' ≠ OPS ' + ordT.ops[r.side] + ' + 2 libres + ajustes ' + ordT.adj[r.side] + ' = ' + want, ctx); else ok('ORD-N');
+    var freeBase = r.side === 'FR' ? 'FG' : 'CP';
+    if (!(r.free || []).length && !(r.side === 'FR' && r.noForage)) viol('ORD-FREE', r.side + ': sin orden gratuita de ' + freeBase, ctx);
+    else if (r.side === 'FR' && !r.noForage && r.free.indexOf('FG') < 0) viol('ORD-FREE', 'Francia sin Forrajeo gratuito', ctx);
+    else if (r.side === 'RU' && r.free.indexOf('CP') < 0) viol('ORD-FREE', 'Rusia sin Patrulla de caballería gratuita', ctx); else ok('ORD-FREE');
+    Object.keys(r.avail).forEach(function (t) { if (r.avail[t] > (OCNT[r.side][t] || 0)) viol('ORD-LIMIT', r.side + ' ' + t + ' disponibles ' + r.avail[t] + ' > límite del módulo ' + (OCNT[r.side][t] || 0), ctx); else ok('ORD-LIMIT'); });
+  }
+  if (r.k === 'placeOrder') {
+    var per = { FR: {}, RU: {} };
+    S.areas.forEach(function (A, a) {
+      var dfS = { FR: 0, RU: 0 };
+      A.orders.forEach(function (o) {
+        per[o.side][o.type] = (per[o.side][o.type] || 0) + 1; if (o.type === 'DF') dfS[o.side]++;
+        if (!o.done && nSP(S, a, o.side) === 0) viol('ORD-PLACE', 'orden ' + o.type + ' de ' + o.side + ' en un área sin SP amigos (' + D.nodes[a].name + ')', ctx);
+      });
+    });
+    ['FR', 'RU'].forEach(function (sd) { Object.keys(per[sd]).forEach(function (t) { if (per[sd][t] > OCNT[sd][t]) viol('ORD-LIMIT', sd + ' ' + t + ' colocadas ' + per[sd][t] + ' > límite ' + OCNT[sd][t], ctx); else ok('ORD-LIMIT'); }); });
+    ok('ORD-PLACE');
+    var pend = r.pending, dm = pend.filter(function (t) { return t === 'DM'; }).length;
+    if (r.first && dm !== 4) viol('ORD-DUMMY', r.side + ': ' + dm + ' órdenes señuelo ≠ 4', ctx); else if (r.first) ok('ORD-DUMMY');
+  }
+}
+
+// ---------- EVADIR (reglamento p.12-13): destino hacia el depósito más cercano, devastación +1, agotamiento ----------
+var pendEv = null;
+function oDepotDist(S, side, excl) {   // distancia por conexiones al depósito amigo más cercano (sin contar el del área evadida) o fuente de suministro
+  var dist = {}, q = []; S.areas.forEach(function (A, i) { if ((A.depot === side && i !== excl) || (D.nodes[i].supply === side && i !== excl)) { dist[i] = 0; q.push(i); } });
+  var h = 0; while (h < q.length) { var x = q[h++]; adj[x].forEach(function (c) { if (dist[c.to] === undefined) { dist[c.to] = dist[x] + 1; q.push(c.to); } }); } return dist;
+}
+function evadeCheck(S, r, ctx) {
+  if (pendEv && !(r.k === 'chooseUnit' || (r.k === 'info' && /^Evadir — comparación|^Evasores eliminados|^Evadir sin efecto/.test(r.title || '')))) {
+    var p = pendEv; pendEv = null; var d1 = S.areas[p.a].dev;
+    var want = p.noEffect ? p.dev0 : Math.min(3, p.dev0 + 1);
+    if (d1 !== want) viol('EV-DEV', 'devastación en ' + D.nodes[p.a].name + ' tras evadir: motor ' + d1 + ' oráculo ' + want + (p.noEffect ? ' (sin conexión válida: la orden no tiene efecto)' : ''), ctx); else ok('EV-DEV');
+  }
+  if (r.k === 'chooseUnit' && /Retaguardia tenaz/.test(r.why || '')) { if (r.side !== 'RU') viol('EV-FR49', 'Retaguardia tenaz (FR49): el SP agotado es ruso y lo elige Rusia, pero lo pide ' + r.side, ctx); else ok('EV-FR49'); }
+  if (r.k === 'info' && /^Evadir sin efecto/.test(r.title || '') && pendEv) pendEv.noEffect = true;
+  if (r.k === 'info' && /^Evadir sin efecto/.test(r.title || '') && !pendEv) { pendEv = { a: r.area, dev0: S.areas[r.area].dev, noEffect: true }; }
+  if (r.k === 'evadeForce') {
+    var a = r.area, side = r.side, en = side === 'FR' ? 'RU' : 'FR';
+    var used = {}; units(S, a, en).forEach(function (u) { if (u.mv && u.entFrom !== undefined) used[u.entFrom] = 1; });
+    var dist = oDepotDist(S, side, a), best = 1e9, out = [];
+    adj[a].forEach(function (c) {
+      var nd = D.nodes[c.to]; if (nd.offmap && nd.offmap !== side) return; if (nSP(S, c.to, en) > 0) return; if (used[c.to]) return;
+      var d = dist[c.to] === undefined ? 999 : dist[c.to]; if (d < best) { best = d; out = [c.to]; } else if (d === best) out.push(c.to);
+    });
+    var got = (r.options || []).slice().sort(function (x, y) { return x - y; }), exp = out.slice().sort(function (x, y) { return x - y; });
+    if (JSON.stringify(got) !== JSON.stringify(exp)) viol('EV-DEST', 'destinos de evasión desde ' + D.nodes[a].name + ': motor ' + JSON.stringify(got) + ' oráculo ' + JSON.stringify(exp), ctx); else ok('EV-DEST');
+    if (nSP(S, a, en) === 0) viol('EV-ENEMY', 'se ejecuta Evadir en ' + D.nodes[a].name + ' sin SP enemigos', ctx);
+    pendEv = { a: a, dev0: S.areas[a].dev };
+  }
+}
+
+// ---------- RETIRADA (reglamento p.16-17, pasos 9-11) ----------
+function retreatCheck(S, r, ctx) {
+  if (r.k === 'retreatExhaust') { if (r.why) { ok('RET-EXH4'); return; } var frN = units(S, r.area, r.side).filter(function (u) { return u.f; }).length; if (r.n !== Math.ceil(frN / 2)) viol('RET-EXH', 'agotar ' + r.n + ' de ' + frN + ' SP frescos; reglas: mitad redondeada arriba', ctx); else ok('RET-EXH'); return; }
+  if (r.k !== 'retreat') return;
+  var b = cur.battle; var a = r.area, loser = r.side, winner = loser === 'FR' ? 'RU' : 'FR';
+  if (b && b.cards && ((b.cards.FR || []).indexOf('FR52') >= 0)) return;   // FR52 permite retirarse libremente
+  var isAtt = b ? (b.atk === loser) : null; if (isAtt === null) return;
+  var entOf = function (sd) { var m = {}; var e = (S.areas[a].ent && S.areas[a].ent[sd]) || []; e.forEach(function (x) { m[x] = 1; }); units(S, a, sd).forEach(function (u) { if (u.mv && u.entFrom !== undefined) m[u.entFrom] = 1; }); return m; };
+  var entL = entOf(loser), entW = entOf(winner);
+  var dist = oDepotDist(S, loser, a), cands = [];
+  adj[a].forEach(function (c) {
+    var nd = D.nodes[c.to]; if (nd.offmap && nd.offmap !== loser) return; if (nSP(S, c.to, winner) > 0) return;
+    if (isAtt) { if (!entL[c.to]) return; } else { if (entW[c.to] && !entL[c.to]) return; }
+    cands.push({ to: c.to, d: dist[c.to] === undefined ? 999 : dist[c.to] });
+  });
+  var exp, noPath = false;
+  if (cands.length) { var bd = Math.min.apply(null, cands.map(function (c) { return c.d; })); exp = cands.filter(function (c) { return c.d === bd; }).map(function (c) { return c.to; }); }
+  else { noPath = true; var all = []; adj[a].forEach(function (c) { var nd = D.nodes[c.to]; if (nd.offmap && nd.offmap !== loser) return; all.push({ to: c.to, d: dist[c.to] === undefined ? 999 : dist[c.to] }); }); var bd2 = Math.min.apply(null, all.map(function (c) { return c.d; })); exp = all.filter(function (c) { return c.d === bd2; }).map(function (c) { return c.to; }); }
+  var got = (r.options || []).slice().sort(function (x, y) { return x - y; }); exp.sort(function (x, y) { return x - y; });
+  if (JSON.stringify(got) !== JSON.stringify(exp)) viol('RET-OPT', (isAtt ? 'atacante' : 'defensor') + ' derrotado en ' + D.nodes[a].name + ': destinos motor ' + JSON.stringify(got) + ' oráculo ' + JSON.stringify(exp), ctx); else ok('RET-OPT');
+  if (!!r.noPath !== noPath) viol('RET-NOPATH', 'camino de retirada válido: motor ' + !r.noPath + ' oráculo ' + !noPath + ' en ' + D.nodes[a].name, ctx); else ok('RET-NOPATH');
+}
+
+// ---------- HABILIDADES DE LÍDER, REAGRUPAR, INCURSIÓN COSACA, DEPÓSITOS ----------
+var STEPO = { FM: 5, CP: 6, MA: 7, EV: 8, DF: 9, RA: 10, CR: 11, PD: 12, FG: 13 };
+var LCHG = { napoleon: 'ANY', davout: 'MA', bagration: 'DF', barclay: 'EV', kutuzov: 'RA' }, LPLC = { chichagov: 'FM', schwarzenberg: 'EV' };
+var LSIDE = { napoleon: 'FR', davout: 'FR', schwarzenberg: 'FR', bagration: 'RU', barclay: 'RU', kutuzov: 'RU', chichagov: 'RU' };
+var STARS = { alexander: 4, kutuzov: 3, bagration: 2, barclay: 2, tormasov: 2, chichagov: 1, platov: 1, wittgenstein: 1, napoleon: 4, eugene: 3, jerome: 3, davout: 2, murat: 1, schwarzenberg: 1 };
+var miscPend = [], ldrUsedO = {};
+function oCmd(S, a, sd) {   // comandante: más estrellas; si hay empate, el elegido por el jugador (se comprueba que sea de los empatados)
+  var ls = S.areas[a].ld.filter(function (l) { return S.leaders[l].side === sd; }); if (!ls.length) return [];
+  var mx = Math.max.apply(null, ls.map(function (l) { return STARS[l]; }));
+  return ls.filter(function (l) { return STARS[l] === mx; });
+}
+function oOnMap(S, sd, t) { var n = 0; S.areas.forEach(function (A) { A.orders.forEach(function (o) { if (o.side === sd && o.type === t) n++; }); }); return n; }
+var turnPlayedO = {}, altS = null, fastArmed = false;
+function miscCheckRequest(S, r, ctx) {
+  // comprobaciones pendientes (efectos que se aplican tras la respuesta anterior)
+  var keep = [];
+  miscPend.forEach(function (pc) { if (pc.until && pc.until(r)) keep.push(pc); else pc.run(S, r, ctx); });
+  miscPend = keep;
+  if (r.k === 'info' && /Inicia el turno/.test(r.text || '')) { ldrUsedO = {}; turnPlayedO = {}; altS = null; }
+  if (r.k === 'info' && r.card && /^Evento (jugado|obligatorio)$/.test(r.title || '')) turnPlayedO[r.card] = 1;
+  if (r.k === 'info' && r.card && /^FR(9|10)$/.test(r.card) && /Marcha rápida/.test(r.text || '')) fastArmed = true;
+  if (r.k === 'moveForce' && !fastArmed && S.turnFlags.extremeWeather && !(S.turnFlags.hardMarch && S.turnFlags.hardMarch[r.side] && r.forced) && !(r.side === 'RU' && r.forced && false)) {
+    var ew1 = S.turnFlags.extremeWeather, applies = ew1.exhaustForce || (ew1.exhaustMarch && !r.forced);
+    if (applies) {
+      var snapE = {}, aE = r.area, cavFirst = !!ew1.exhaustForce, sdE = r.side; units(S, aE, sdE).forEach(function (u) { snapE[u.id] = { f: u.f, t: u.t }; });
+      miscPend.push({ until: function (q) { return q.k === 'chooseUnit' && /Clima extremo/.test(q.why || ''); }, run: function (S2, q, c2) {
+        var mv = Object.keys(snapE).filter(function (id) { return S2.units[id] && S2.units[id].a !== aE && S2.units[id].mv; });
+        if (!mv.length) return;
+        var fr = mv.filter(function (id) { return snapE[id].f; }), exd = fr.filter(function (id) { return !S2.units[id].f; });
+        var want = fr.length ? 1 : 0;
+        var cavFresh = fr.filter(function (id) { return snapE[id].t === 'C' || snapE[id].t === 'K'; }).length > 0;
+        if (exd.length !== want) viol('EW-EXH', 'Clima extremo: SP agotados en la fuerza ' + exd.length + ', esperado ' + want, c2);
+        else if (cavFirst && cavFresh && exd.length && !(snapE[exd[0]].t === 'C' || snapE[exd[0]].t === 'K')) viol('EW-EXH', 'RU14: debía agotarse Caballería si la hay', c2);
+        else ok('EW-EXH');
+      } });
+    }
+  }
+  if (r.k === 'moveForce' && fastArmed) {
+    fastArmed = false;
+    var snap9 = {}, a09 = r.area; units(S, a09, 'FR').forEach(function (u) { snap9[u.id] = u.f; });
+    miscPend.push({ until: function (q) { return q.k === 'chooseUnit' && /Marcha rápida/.test(q.why || ''); }, run: function (S2, q, c2) {
+      var mv = Object.keys(snap9).filter(function (id) { return S2.units[id] && S2.units[id].a !== a09 && S2.units[id].mv; });
+      if (!mv.length) return;
+      var hadFresh = mv.some(function (id) { return snap9[id]; });
+      var nowEx = mv.filter(function (id) { return snap9[id] && !S2.units[id].f; }).length;
+      var want = hadFresh ? 1 : 0, ew = S2.turnFlags.extremeWeather ? 1 : 0;
+      if (nowEx < want || nowEx > want + ew) viol('FR9-EXH', 'Marcha rápida: SP frescos agotados en la fuerza ' + nowEx + ', esperado ' + want, c2); else ok('FR9-EXH');
+    } });
+  }
+  if (r.k === 'info' && r.title === 'Marcha agotadora' && lastFMo) {
+    var m25 = /sufre (\d+) pérdidas/.exec(r.text || ''), n25 = lastFMo.ids.filter(function (id) { return S.units[id] && S.units[id].a === lastFMo.dest; }).length;
+    var w25 = Math.ceil(n25 / 5) + lastFMo.tracks;
+    if (m25 && +m25[1] !== w25) viol('RU25-LOSS', 'Marcha agotadora: pérdidas motor ' + m25[1] + ', oráculo ' + w25 + ' (' + n25 + ' SP, ' + lastFMo.tracks + ' conexiones de camino)', ctx); else ok('RU25-LOSS');
+  }
+  if (r.k === 'whoFirst') {
+    altS = { type: r.step, last: null, n: 0 };
+    if (r.side !== S.init.side) { if (r.side === 'FR' && turnPlayedO.FR46) ok('ORD-ALT'); else viol('ORD-ALT', 'quién ejecuta primero (' + r.step + '): decide ' + r.side + ' pero la Iniciativa es de ' + S.init.side + ' y no se jugó FR46', ctx); }
+    else ok('ORD-ALT');
+  }
+  if (r.k === 'chooseOrder' && altS && altS.type === r.type) {
+    var rem = { FR: 0, RU: 0 }; S.areas.forEach(function (A) { A.orders.forEach(function (o) { if (o.type === r.type && !o.done) rem[o.side]++; }); });
+    var other = r.side === 'FR' ? 'RU' : 'FR';
+    if (r.type === 'FM' && turnPlayedO.RU4 && rem.RU > 0 && r.side !== 'RU') viol('ORD-ALT', 'RU4: Rusia debe ejecutar TODAS sus Marchas forzadas primero, pero actúa ' + r.side, ctx);
+    else if (altS.last !== null && !(r.type === 'FM' && turnPlayedO.RU4)) {
+      if (r.side === altS.last && rem[other] > 0) viol('ORD-ALT', 'alternancia rota en ' + r.type + ': actúa dos veces ' + r.side + ' habiendo órdenes del otro bando', ctx); else ok('ORD-ALT');
+    } else ok('ORD-ALT');
+    altS.last = r.side;
+  }
+  if (r.k === 'leaderAbility') {
+    var sd = r.side, l = r.leader, step = r.step;
+    var L = S.leaders[l], a = L.a, A = S.areas[a];
+    var exp = {};
+    var cmd = oCmd(S, a, sd);
+    if (cmd.indexOf(l) >= 0 && (cmd.length === 1 || (A.cmd && A.cmd[sd] === l)) && !ldrUsedO[l]) {
+      if (LCHG[l]) {
+        var tg = LCHG[l] === 'ANY' ? Object.keys(STEPO) : [LCHG[l]];
+        A.orders.forEach(function (o) {
+          if (o.side !== sd || o.done || o.type === 'DM' || STEPO[o.type] === undefined) return;
+          tg.forEach(function (t) {
+            if (t === o.type) return;
+            if (!(oOnMap(S, sd, t) < (OCNT[sd][t] || 0))) return;
+            if (STEPO[t] < step || STEPO[o.type] < step) return;
+            if (STEPO[t] !== step && STEPO[o.type] !== step) return;
+            if (S.turnFlags && S.turnFlags.noForced && t === 'FM') return;
+            if (S.turnFlags && S.turnFlags.noForage && t === 'FG' && sd === 'FR') return;
+            if (S.turnFlags && S.turnFlags.noPD && S.turnFlags.noPD[sd] && t === 'PD') return;
+            exp['c|' + o.id + '|' + t] = 1;
+          });
+        });
+      }
+      if (LPLC[l] && STEPO[LPLC[l]] === step && S.hand[sd].length && oOnMap(S, sd, LPLC[l]) < (OCNT[sd][LPLC[l]] || 0) && !(LPLC[l] === 'FM' && S.turnFlags && S.turnFlags.noForced)) exp['p|' + LPLC[l]] = 1;
+    }
+    var got = {};
+    (r.options || []).forEach(function (o) { got[o.kind === 'change' ? 'c|' + o.id + '|' + o.to : 'p|' + o.to] = 1; });
+    var ek = Object.keys(exp).sort().join(','), gk = Object.keys(got).sort().join(',');
+    if (ek !== gk) viol('LDR-ABIL', l + ' paso ' + step + ': opciones del motor [' + gk + '] ≠ oráculo [' + ek + ']', ctx); else ok('LDR-ABIL');
+    r._ldrO = l;
+  }
+  if (r.k === 'rally' && !r.why) {
+    var a2 = r.area, sd2 = r.side;
+    var ex = units(S, a2, sd2).filter(function (u) { return !u.f; });
+    var exIds = ex.map(function (u) { return u.id; }).sort(function (x, y) { return x - y; });
+    var gotIds = (r.options || []).slice().sort(function (x, y) { return x - y; });
+    if (JSON.stringify(exIds) !== JSON.stringify(gotIds)) viol('RAL-OPT', 'agotados reagrupables en ' + D.nodes[a2].name + ': motor ' + JSON.stringify(gotIds) + ' oráculo ' + JSON.stringify(exIds), ctx); else ok('RAL-OPT');
+    var bonus = S.areas[a2].depot === sd2 || D.nodes[a2].supply === sd2;
+    var inf = ex.filter(function (u) { return u.t === 'I' || u.t === 'P' || u.t === 'A'; });
+    var kut = sd2 === 'RU' && oCmd(S, a2, 'RU').indexOf('kutuzov') >= 0;
+    var two = (bonus && inf.length >= 2) || kut;
+    if (!!r.two !== !!two) viol('RAL-TWO', 'indicador de 2 SP: motor ' + !!r.two + ' oráculo ' + !!two, ctx); else ok('RAL-TWO');
+    var infIds = inf.map(function (u) { return u.id; }).sort(function (x, y) { return x - y; });
+    if (JSON.stringify((r.infOptions || []).slice().sort(function (x, y) { return x - y; })) !== JSON.stringify(infIds)) viol('RAL-INF', 'infantería agotada: motor ' + JSON.stringify(r.infOptions) + ' oráculo ' + JSON.stringify(infIds), ctx); else ok('RAL-INF');
+    miscPend.push({ until: function (q) { return q.k === 'rally' && !q.why && false; }, run: function (S3, q3, c3) {
+      var flipped = ex.filter(function (u) { var uu = S3.units[u.id]; return uu && uu.f && uu.a === a2; });
+      var base = (bonus && flipped.filter(function (u) { return u.t === 'I' || u.t === 'P' || u.t === 'A'; }).length >= 2) ? 2 : 1;
+      var allow = (bonus ? 2 : 1) + (kut ? 1 : 0);
+      var nInf = flipped.filter(function (u) { return u.t === 'I' || u.t === 'P' || u.t === 'A'; }).length;
+      var minN = Math.min(1, ex.length);
+      if (flipped.length < minN || flipped.length > allow) viol('RAL-N', 'reagrupados ' + flipped.length + ' de ' + ex.length + ' agotados (máx. ' + allow + ')', c3);
+      else if (flipped.length > 1 + (kut ? 1 : 0) && nInf < 2) viol('RAL-INF2', 'segundo SP reagrupado por depósito/fuente sin ser infantería', c3);
+      else ok('RAL-N');
+    } });
+  }
+  if (r.k === 'raidTarget') {
+    var a3 = r.area;
+    var tg2 = []; adj[a3].forEach(function (c) { var nd = D.nodes[c.to]; if (nd.offmap && nd.offmap !== 'RU') return; tg2.push(c.to); });
+    var gt = (r.options || []).slice().sort(function (x, y) { return x - y; }); tg2.sort(function (x, y) { return x - y; });
+    if (JSON.stringify(gt) !== JSON.stringify(tg2)) viol('RAID-OPT', 'objetivos de incursión desde ' + D.nodes[a3].name + ': motor ' + JSON.stringify(gt) + ' oráculo ' + JSON.stringify(tg2), ctx); else ok('RAID-OPT');
+    if (!units(S, a3, 'RU').some(function (u) { return u.t === 'K'; })) viol('RAID-K', 'incursión ejecutada sin SP cosaco en la zona', ctx);
+    miscPend.push({ raid: true, tgt: null, run: function () {}, until: function () { return false; } });
+    miscPend.pop();
+    r._raidA = a3;
+  }
+  if (r.k === 'info' && r.title === 'Incursión cosaca') {
+    var t = r.area; var fgN = S.areas[t].orders.filter(function (o) { return o.type === 'FG' && o.side === 'FR'; }).length;
+    var exN = units(S, t, 'FR').filter(function (u) { return !u.f; }).length, frTot = units(S, t, 'FR').length;
+    miscPend.push({ until: function (q) { return q.k === 'chooseUnit' && /Incursi/.test(q.why || ''); }, run: function (S3, q3, c3) {
+      var fgNow = S3.areas[t].orders.filter(function (o) { return o.type === 'FG' && o.side === 'FR'; }).length;
+      var exNow = units(S3, t, 'FR').filter(function (u) { return !u.f; }).length, totNow = units(S3, t, 'FR').length;
+      if (fgNow !== 0) viol('RAID-FG', 'la incursión no retiró el Forrajeo francés', c3);
+      else if (exN > 0 && !(totNow === frTot - 1 && exNow === exN - 1)) viol('RAID-ELIM', 'incursión debía eliminar 1 SP agotado: SP ' + frTot + '→' + totNow + ', agotados ' + exN + '→' + exNow, c3);
+      else if (exN === 0 && totNow !== frTot) viol('RAID-ELIM', 'incursión eliminó SP sin haber agotados', c3);
+      else ok('RAID-ELIM');
+    } });
+  }
+}
+
+function oLineOK(S, sd, a) {   // hasta 4 conexiones de carretera, sin SP enemigos, hasta otro depósito amigo o fuente de suministro
+  var dist = {}; dist[a] = 0; var q = [a];
+  while (q.length) {
+    var x = q.shift();
+    if (x !== a && (S.areas[x].depot === sd || D.nodes[x].supply === sd)) return true;
+    if (dist[x] >= 4) continue;
+    adj[x].forEach(function (c) { if (c.track) return; var nd = D.nodes[c.to]; if (nd.offmap && nd.offmap !== sd) return; if (nSP(S, c.to, sd === 'FR' ? 'RU' : 'FR') > 0) return; if (dist[c.to] === undefined) { dist[c.to] = dist[x] + 1; q.push(c.to); } });
+  }
+  return false;
+}
+function oDepots(S, sd) { var n = 0; S.areas.forEach(function (A) { if (A.depot === sd) n++; }); return n; }
+
+function pdExecExpect(S, sd, a) {
+  var n = D.nodes[a], A = S.areas[a], tf = S.turnFlags || {};
+  if (A.depot) return null;
+  if (tf.noPD && tf.noPD[sd]) return false;
+  if (S.ev && S.ev.pdCostCard && S.ev.pdCostCard[sd]) return null;
+  if (tf.kovnoDepot && sd === 'FR' && n.nameEn === 'Kovno') return null;   // caso especial FR (orden gratuita)
+  if (!n.depotTown || A.depot || oDepots(S, sd) >= (sd === 'FR' ? 7 : 14) || nSP(S, a, sd) === 0 || !oLineOK(S, sd, a)) return false;
+  return true;
+}
+function pdAfterDecide(S, r, ans, ctx) {
+  if (r.k !== 'chooseOrder' || r.type !== 'PD') return;
+  var opt = (r.options || []).filter(function (x) { return ans && x.id === ans.id; })[0] || r.options[0]; if (!opt) return;
+  var a = opt.area, sd = r.side, exp = pdExecExpect(S, sd, a); if (exp === null) return; var dbgS = process.env.DBGX ? JSON.stringify({dt: D.nodes[a].depotTown, dep: S.areas[a].depot, nd: oDepots(S, sd), sp: nSP(S, a, sd), lk: oLineOK(S, sd, a)}) : '';
+  miscPend.push({ until: function () { return false; }, run: function (S3, q3, c3) {
+    var placed = S3.areas[a].depot === sd;
+    if (placed !== exp) viol('PD-EXEC', dbgS + sd + ' Colocar depósito en ' + D.nodes[a].name + ': motor ' + (placed ? 'coloca' : 'no coloca') + ', reglas ' + (exp ? 'sí' : 'no'), c3); else ok('PD-EXEC');
+  } });
+}
+var locTxt = '';
+function depotCheck(S, r, ctx) {
+  if (r.k === 'info' && /Inicia el turno/.test(r.text || '')) locTxt = '';
+  if (r.k === 'info' && r.title === 'Líneas de comunicación') locTxt += ' ' + r.text;
+  if (r.k === 'info' && r.title === 'Colocar depósito' && /coloca un depósito/.test(r.text || '')) {
+    var a = r.area, sd = /Francia/.test(r.text) ? 'FR' : 'RU', n = D.nodes[a];
+    var special = sd === 'FR' && S.turnFlags && S.turnFlags.kovnoDepot && n.nameEn === 'Kovno';
+    var lim = sd === 'FR' ? 7 : 14, why = null;
+    if (!n.depotTown) why = 'no es población de depósito';
+    else if (oDepots(S, sd) > lim) why = 'más de ' + lim + ' depósitos';
+    else if (!special && nSP(S, a, sd) === 0) why = 'sin SP amigo en la zona';
+    else if (!special) { S.areas[a].depot = null; var lk = oLineOK(S, sd, a); S.areas[a].depot = sd; if (!lk) why = 'sin línea de ≤4 carreteras libres hasta otro depósito/fuente'; }
+    if (why) viol('PD-ILLEGAL', sd + ' coloca depósito en ' + n.name + ': ' + why, ctx); else ok('PD-LEGAL');
+  }
+}
 
 // ---------- CARTAS DE BATALLA (modelo independiente del texto de las cartas) ----------
 var BCOV = {}, BCSKIP = {};   // cobertura
@@ -576,13 +1046,13 @@ function bcRange(snap, b, sd, cards, init) {
     if (has(theirs, 'RU51') && sd === 'FR' && u.f && (isInfT(u.t) || u.t === 'C')) { p.lo = p.hi = p.v * 0.5; }
     if (has(theirs, 'RU51') && sd === 'FR' && (u.t === 'P' || u.t === 'A')) { p.lo = p.hi = 0; }
   });
-  if (sd === 'RU' && has(theirs, 'FR38')) { var infs = per.filter(function (p) { return p.half; }); infs.forEach(function (p, i) { p.lo = i < 8 ? p.v * 0.5 : p.v; p.hi = p.v; }); }
+  if (sd === 'RU' && has(theirs, 'FR38')) { var infs = per.filter(function (p) { return p.half; }).sort(function (x, y) { return y.v - x.v; }); infs.forEach(function (p, i) { p.lo = i < 8 ? p.v * 0.5 : p.v; p.hi = p.v; }); }
   if (sd === 'RU' && has(mine, 'RU51') || (sd === 'FR' && has(theirs, 'RU51'))) { /* arriba */ }
   if (sd === 'RU' && has(theirs, 'RU51')) {}
   // multiplicadores propios "hasta N"
   var up = function (pred, n, f) { var c = per.filter(function (p) { return pred(p) && p.hi > 0; }).sort(function (x, y) { return y.hi - x.hi; }).slice(0, n); c.forEach(function (p) { p.hi *= f; }); };
   var freshVal = function (u) { return isInfT(u.t) ? 1 : u.t === 'G' ? 1.5 : u.t === 'C' ? (D.nodes[b.a].fortress ? 0.5 : 1) : 0; };
-  var upEx = function (n) { var c = per.filter(function (p) { return !p.u.f; }).sort(function (x, y) { return freshVal(y.u) - freshVal(x.u); }).slice(0, n + 1); c.forEach(function (p, i) { p.hi = freshVal(p.u) * (p.u.xf && i > 0 ? 0.5 : 1) * (has(mine, 'FR36') && isInfT(p.u.t) ? 2 : 1); }); };   // 1 recuperado + hasta 4 agotados a X1
+  var upEx = function (n) { var c = per.filter(function (p) { return !p.u.f; }).sort(function (x, y) { return freshVal(y.u) - freshVal(x.u); }).slice(0, n + 1); c.forEach(function (p, i) { p.hi = freshVal(p.u) * (p.u.xf && i > 0 ? 0.5 : 1) * (((has(mine, 'FR36') || has(mine, 'FR28') || has(mine, 'FR35')) && isInfT(p.u.t)) || (has(mine, 'FR13') && p.u.t === 'C') ? 2 : 1); }); };   // 1 recuperado + hasta 4 agotados a X1
   mine.forEach(function (id) {
     if (id === 'FR12') up(function (p) { return p.u.t === 'C' && p.u.f; }, 2, 3);
     if (id === 'FR13') up(function (p) { return p.u.t === 'C' && p.u.f; }, 2, 2);
@@ -607,8 +1077,8 @@ function bcRange(snap, b, sd, cards, init) {
   var oppG = entGroups(opp), oppTot = 0, oppMax = 0, oppMin = 1e9, oppN = 0; for (var k in oppG) { oppTot += oppG[k]; oppMax = Math.max(oppMax, oppG[k]); oppMin = Math.min(oppMin, oppG[k]); oppN++; }
   if (opp === b.atk && oppN > 0) {
     if (has(theirs, 'FR6') || has(theirs, 'FR18') || has(theirs, 'RU12')) { redLo += oppTot - oppMax; redHi += oppTot - oppMin; }   // el defensor elige la conexión principal
-    if (has(theirs, 'FR23')) { redLo += 2 * oppN; redHi += 2 * oppN; }
   }
+  if (sd === 'RU' && sd === b.atk && has(theirs, 'FR23')) { var sg = entGroups('RU'), sn = Object.keys(sg).length; redLo += 2 * sn; redHi += 2 * sn; }
   if (sd === 'FR' && sd === b.atk && has(theirs, 'RU28')) {
     {
       var ownG = entGroups('FR');
@@ -619,7 +1089,7 @@ function bcRange(snap, b, sd, cards, init) {
   var unm = false;
   if (has(theirs, 'FR32') || has(theirs, 'RU40')) unm = true;   // elección de conexión: se omite
   mine.concat(theirs).forEach(function (id) { if (CANCEL[id]) unm = true; });
-  return { lo: Math.max(0, tlo - redHi), hi: Math.max(0, thi - redLo), skip: unm };
+  return { lo: Math.max(0, tlo - redHi), hi: Math.max(0, thi - redLo), skip: unm, dbg: [tlo, thi, redLo, redHi] };
 }
 function ADJC(from, to) { var r = null; adj[from].forEach(function (c) { if (c.to === to) r = c; }); return r; }
 function bcLossMods(S, b, sufferer, cards) {
@@ -638,15 +1108,16 @@ var W = G.aiImport(JSON.parse(require('fs').readFileSync(__dirname + '/../weight
 var req = 0, slow = 0;
 for (var g = 0; g < NG; g++) {
   if (ONLY !== null && g !== ONLY) continue;
-  everHeld = {}; oEverMosc = false; scnChecked = false; scnWinterChecked = false; pilePending = []; pendCard = null; vpM = null; logSeen = 0; logSeenRes = 0; pendInit = null; prevCtrl = null; cur.battle = null; cur.attSnap = null;
+  everHeld = {}; oEverMosc = false; scnChecked = false; scnWinterChecked = false; pilePending = []; pendCard = null; pendFx = null; pendEv = null; vpM = null; logSeen = 0; logSeenRes = 0; pendInit = null; prevCtrl = null; cur.battle = null; cur.attSnap = null;
   var scn = 1 + g % 6, S = G.newState(scn, { seed: SEED0 + g, rules: {} }); var gi = g;
-  var rnd = (g % 4 === 3); var agents = rnd ? { FR: { decide: G.randomPolicy }, RU: { decide: G.randomPolicy } } : { FR: mkPolicy(['easy', 'medium', 'hard'][g % 3], g * 2 + 1, W), RU: mkPolicy(['hard', 'medium', 'easy'][g % 3], g * 2 + 2, W) };
+  var rnd = (g % 4 === 3) || !!process.env.RNDALL; var agents = rnd ? { FR: { decide: G.randomPolicy }, RU: { decide: G.randomPolicy } } : { FR: mkPolicy(['easy', 'medium', 'hard'][g % 3], g * 2 + 1, W), RU: mkPolicy(['hard', 'medium', 'easy'][g % 3], g * 2 + 2, W) };
   var pol = function (sd) { return function (S2, r) {
     var ctx = 'g' + gi + ' esc' + scn + ' ' + S2.month + '/' + S2.turn;
     try {
+      if (process.env.REQLOG) console.log('REQ', ctx, r.k, r.title || r.why || '', r.card || '');
       if (r.k === 'info') { RING.push((r.title || '') + ': ' + String(r.text).replace(/\n/g, ' / ').slice(0, 200)); if (RING.length > 14) RING.shift(); }
       if (S2.vp.n >= 20 && !S2.over) viol('SCN-SUDDEN', 'PV 20 sin muerte súbita inmediata', ctx);
-      vpModelStep(S2, ctx); extraReplCheck(S2, ctx); cardCheckRequest(S2, r, ctx);
+      vpModelStep(S2, ctx); extraReplCheck(S2, ctx); cardCheckRequest(S2, r, ctx); fxCheckRequest(S2, r, ctx); if (r.k === 'info') ordInfo(S2, r, ctx); ordCheckRequest(S2, r, ctx); evadeCheck(S2, r, ctx); miscCheckRequest(S2, r, ctx); depotCheck(S2, r, ctx); retreatCheck(S2, r, ctx);
       if (S2.areas[MOSC].ctrl === 'FR') oEverMosc = true;
       ['FR', 'RU'].forEach(function (q) { S2.hand[q].forEach(function (id) { everHeld[id] = 1; }); });   // cartas de verano que estaban en mano al llegar el invierno pueden descartarse después (no son del mazo)
       if (!scnChecked) { scnChecked = true; scnStartCheck(S2, ctx, scn); }
@@ -661,6 +1132,9 @@ for (var g = 0; g < NG; g++) {
     } catch (e) { viol('ORACLE-ERR', e.message.slice(0, 100), ctx); }
     req++;
     var ans = agents[sd].decide(S2, r);
+    try { pdAfterDecide(S2, r, ans, ctx); } catch (e) { viol('ORACLE-ERR', 'pd ' + e.message.slice(0, 80), ctx); }
+    if (r.k === 'leaderAbility' && ans && ans.index !== undefined && ans.index !== null && r.options[ans.index]) ldrUsedO[r.leader] = 1;
+    if (BOOST && r.k === 'playEvents' && r.phase !== 'resp:loseBattle') { ans = (ans || []).slice(); r.hand.forEach(function (id) { if (BOOST[id] && ans.indexOf(id) < 0 && S2.hand[sd].indexOf(id) >= 0) ans.push(id); }); }
     try { if (r.k === 'moveForce') ruleMove(S2, r, ans, ctx); } catch (e) { viol('ORACLE-ERR', 'move ' + e.message.slice(0, 80), ctx); }
     return ans;
   }; };
@@ -668,6 +1142,7 @@ for (var g = 0; g < NG; g++) {
   pilePending = []; pendCard = null;
   try { stateChecks(S, 'g' + gi + ' fin'); scnEndCheck(S, 'g' + gi + ' esc' + scn, scn); } catch (e) { viol('ORACLE-ERR', 'fin ' + e.message.slice(0, 80), 'g' + gi); }
 }
+if (process.env.PLAYED || BOOST) console.log('Cartas jugadas:', JSON.stringify(everPlayed));
 console.log('Peticiones auditadas:', req, '| partidas:', NG);
   if (process.env.COV) { console.log('Cartas de batalla vistas:', JSON.stringify(BCOV)); console.log('omitidas (cancelaciones/elección):', JSON.stringify(BCSKIP)); }
 console.log('Comprobaciones superadas:', JSON.stringify(checks));

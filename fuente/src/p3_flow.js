@@ -143,7 +143,7 @@ function replacementPlaceOK(S, side, a) {
   var n = D.nodes[a];
   var hasLeader = seniorLeader(S, a, side) !== null;
   var keyCity = n.keyCity && S.areas[a].ctrl === side;
-  var depot = S.areas[a].depot === side;
+  var depot = S.areas[a].depot === side && S.areas[a].ctrl === side;   // «friendly-controlled and in-supply key city or Depot Marker»
   if (!(hasLeader || keyCity || depot)) return false;
   return inSupply(S, side, a);
 }
@@ -264,7 +264,7 @@ function placementAllowed(S, side, a) {
   return true;
 }
 function endOfTurn(S) {
-  for (var a = 0; a < N; a++) S.areas[a].orders = [];
+  for (var a = 0; a < N; a++) { S.areas[a].orders = []; S.areas[a].ent = null; }   // «conexiones usadas por el enemigo para entrar» solo valen en el turno en que se usaron
   for (var id in S.units) { S.units[id].mv = 0; S.units[id].fm = 0; S.units[id].xf = 0; S.units[id].raid = 0; }
   S.turnFlags.endScen = false;
   // Santa Madre Rusia (RU11): el bando que controla la ciudad clave designada al final del turno desplaza 1 PV a su favor

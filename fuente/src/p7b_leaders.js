@@ -10,6 +10,7 @@ function leaderAbilityOptions(S, step, l) {
   if (S.turnFlags.noForced && false) return [];
   var ldu = S.turnFlags.ldrUsed || (S.turnFlags.ldrUsed = {});
   if (ldu[l]) return [];
+  if (seniorLeader(S, a, side) !== l) return [];   // Antigüedad: solo el comandante del área usa sus habilidades
   if (LEADER_CHANGE[l]) {
     var targets = LEADER_CHANGE[l] === 'ANY' ? Object.keys(STEP_OF) : [LEADER_CHANGE[l]];
     S.areas[a].orders.forEach(function (o) {

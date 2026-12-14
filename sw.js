@@ -1,5 +1,5 @@
 // Copia sin conexión: guarda el HTML del juego la primera vez que se abre por http(s)
-var N = 'n1812-v1';
+var N = 'n1812-v2-202612141438';
 self.addEventListener('install', function (e) { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
 self.addEventListener('fetch', function (e) {

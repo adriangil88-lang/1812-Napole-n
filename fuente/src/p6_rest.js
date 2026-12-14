@@ -1,8 +1,7 @@
 // ===== Rally, Incursión cosaca, Depósitos, Atrición, Líneas de comunicación, fin de turno y partida =====
 function* execSimpleOrders(S, type, doOne) {
   var todo = ordersOn(S, type); if (!todo.length) return;
-  var first = yield { k: 'whoFirst', side: S.init.side, step: type };
-  first = first === OTHER[S.init.side] ? first : S.init.side;
+  var fs = yield* chooseFirstSide(S, type), first = fs.first;
   var turnOrder = [first, OTHER[first]];
   while (true) {
     var any = false;
@@ -10,7 +9,7 @@ function* execSimpleOrders(S, type, doOne) {
       var side = turnOrder[q]; var mine = ordersOn(S, type, side); if (!mine.length) continue; any = true;
       var pick = yield { k: 'chooseOrder', side: side, type: type, options: mine.map(function (x) { return { id: x.o.id, area: x.a }; }) };
       var sel = mine.filter(function (x) { return pick && x.o.id === pick.id; })[0] || mine[0];
-      sel.o.done = true;
+      sel.o.done = true; if (fs.allFirst === side) q--;
       yield* doOne(S, side, sel.o, sel.a);
       if (S.over) return;
     }
@@ -22,10 +21,10 @@ function* doRally(S, side, ord, a) {
   if (!ex.length) return;
   var bonus = S.areas[a].depot === side || D.nodes[a].supply === side;
   var infEx = ex.filter(function (u) { return isInf(u.t); });
-  var r = yield { k: 'rally', side: side, area: a, options: ex.map(function (u) { return u.id; }), two: (bonus && infEx.length >= 2) || (side === 'RU' && S.leaders.kutuzov && S.leaders.kutuzov.a === a), infOptions: infEx.map(function (u) { return u.id; }) };
+  var r = yield { k: 'rally', side: side, area: a, options: ex.map(function (u) { return u.id; }), two: (bonus && infEx.length >= 2) || (side === 'RU' && seniorLeader(S, a, 'RU') === 'kutuzov'), infOptions: infEx.map(function (u) { return u.id; }) };
   var ids = (r || []).filter(function (id, i, arr) { return S.units[id] && !S.units[id].f && S.units[id].a === a && S.units[id].side === side && arr.indexOf(id) === i; });
   var max = 1;
-  var kut = side === 'RU' && S.leaders.kutuzov && S.leaders.kutuzov.a === a;
+  var kut = side === 'RU' && seniorLeader(S, a, 'RU') === 'kutuzov';
   var infPair = bonus && ids.filter(function (id) { return isInf(S.units[id].t); }).length >= 2;
   if (infPair) max = 2;
   if (kut) max += 1;
@@ -36,7 +35,7 @@ function* doRally(S, side, ord, a) {
 }
 function* doRaid(S, side, ord, a) {
   if (side !== 'RU') return;
-  var cos = unitsIn(S, a, 'RU').filter(function (u) { return u.t === 'K' && u.f && !u.raid; });
+  var cos = unitsIn(S, a, 'RU').filter(function (u) { return u.t === 'K' && !u.raid; });
   if (!cos.length) return;
   var targets = []; ADJ[a].forEach(function (c) { if (!isOffmapFor(c.to, 'RU')) targets.push(c.to); });
   var tgt = yield { k: 'raidTarget', side: 'RU', area: a, options: targets };

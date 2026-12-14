@@ -19,6 +19,13 @@ function* rallyPick(S, side, pool, n, why) {
     u1.f = true;
   }
 }
+function* exhaustPick(S, side, pool, why) {   // el jugador elige (por tipo) qué SP fresco se agota
+  var fr = pool.filter(function (u) { return u.f && S.units[u.id]; }); if (!fr.length) return;
+  var kinds = {}; fr.forEach(function (u) { kinds[u.t] = u; });
+  var opts = Object.keys(kinds).map(function (t) { return kinds[t].id; }), u1 = fr[0];
+  if (opts.length > 1) { var pk = yield { k: 'chooseUnit', side: side, why: why, options: opts }; if (S.units[pk] && opts.indexOf(pk) >= 0) u1 = S.units[pk]; }
+  u1.f = false;
+}
 function placeLeader(S, l, a) { var L = S.leaders[l]; if (L.a === -2) return false; if (L.a >= 0) { var ld = S.areas[L.a].ld; ld.splice(ld.indexOf(l), 1); } L.a = a; S.areas[a].ld.push(l); return true; }
 function removeLeaderFromPlay(S, l) { var L = S.leaders[l]; if (!L || L.a === -2) return; if (L.a >= 0) { var ld = S.areas[L.a].ld; ld.splice(ld.indexOf(l), 1); } L.a = -2; }
 function garrisonPathOK(S, from, to) {
@@ -40,7 +47,7 @@ def('FR1', { m: ['ops'], can: function () { return true; }, fx: function* (S, si
 CARD['FR2'] = CARD['FR1'];
 def('FR3', { m: ['ops'], can: function () { return true; }, fx: function* (S, side) {
   var n = 0, names = ['Moscow', 'Torzhok', 'Bezhanitzy', 'Ostrov', 'Venden']; names.forEach(function (nm) { if (S.areas[area(nm)].ctrl === 'FR') n++; });
-  for (var l in S.leaders) if (S.leaders[l].side === 'RU' && S.leaders[l].a === -2) n++;
+  for (var l in S.leaders) if (S.leaders[l].side === 'RU' && S.leaders[l].elim) n++;   // «eliminated RU leader»: eliminados, no retirados por carta/escenario
   yield { k: 'info', side: 'ALL', title: 'Cansancio de la guerra', text: 'Francia avanza ' + n + ' en el marcador de PV.' }; shiftVP(S, 'FR', n); } });
 def('FR4', { m: ['ops'], can: function () { return true; }, fx: function* (S, side) {
   var keys = []; D.nodes.forEach(function (n) { if (n.keyCity) keys.push(n.id); });
@@ -74,7 +81,7 @@ def('FR24', { must: true, fx: function* (S, side) { removeLeaderFromPlay(S, 'jer
 def('FR39', { must: true, fx: function* (S, side) {
   var left = 2;
   while (left > 0) {
-    var cand = []; areasWithDev(S).forEach(function (a) { if (cnt(S, a, 'FR') > 0) cand.push(a); });
+    var cand = []; areasWithDev(S).forEach(function (a) { var us = unitsIn(S, a, 'FR'); if (us.some(function (u) { return u.f; }) || us.length >= 2) cand.push(a); });   // solo áreas donde la pérdida puede aplicarse (agotar 1 fresco o eliminar 2 agotados)
     if (!cand.length) break;
     var a = yield* chooseAreaReq(S, 'FR', cand, 'Caos en la retaguardia: elige un área con devastación para sufrir 1 pérdida de atrición');
     yield* takeAttritionLoss(S, 'FR', a, 1); left--;
@@ -96,7 +103,7 @@ def('FR45', { m: ['beforeAtt'], can: function (S) { return depotsOnMap(S, 'FR') 
   var a2 = yield* chooseAreaReq(S, 'FR', l, 'Víveres muy necesarios: elige un depósito a retirar'); S.areas[a2].depot = null;
   S.turnFlags.noAttrition = S.turnFlags.noAttrition || {}; S.turnFlags.noAttrition[a2] = 'FR';
   yield* rallyPick(S, 'FR', unitsIn(S, a2, 'FR').filter(function (u) { return isInf(u.t); }), 2, 'Víveres muy necesarios: elige el SP de infantería agotado a reagrupar'); } });
-def('FR46', { m: ['beforeFM', 'beforeCP', 'beforeMA', 'beforeEv', 'beforeRA', 'beforeCR', 'beforePD'], can: function () { return true; }, fx: function* (S, side, opt) { opt.firstSide = 'FR'; yield* drawCard(S, 'FR'); } });
+def('FR46', { m: ['beforeFM', 'beforeCP', 'beforeMA', 'beforeEv', 'beforeRA', 'beforeCR', 'beforePD'], can: function () { return true; }, fx: function* (S, side, opt) { opt.chooser = 'FR'; yield* drawCard(S, 'FR'); } });
 def('FR48', { m: ['endAtt'], can: function () { return S0().leaders.napoleon.a >= 0; }, fx: function* (S, side) { removeLeaderFromPlay(S, 'napoleon'); } });
 def('FR53', { m: ['placeStart'], can: function () { return true; }, fx: function* (S, side) { var l = []; for (var a = 0; a < N; a++) if (cnt(S, a, 'RU') > 0) l.push(a); if (!l.length) return; var a2 = yield* chooseAreaReq(S, 'FR', l, 'Persecución letárgica: designa un área ocupada por Rusia'); S.turnFlags.lethargic = a2; } });
 function S0() { return CUR; }
@@ -109,7 +116,7 @@ def('RU2', { m: ['afterCP', 'beforeCP', 'duringCP'], can: function () { return t
   var r = yield { k: 'chooseAreas', side: 'RU', options: l, max: 2, why: 'Retirada confusa: coloca hasta 2 órdenes de Evadir' };
   (r || []).filter(function (a, i, arr) { return l.indexOf(a) >= 0 && arr.indexOf(a) === i; }).slice(0, 2).forEach(function (a2) { if (S.blocks.RU.EV > 0) S.areas[a2].orders.push({ id: S.oidN++, side: 'RU', type: 'EV', done: false }); }); } });
 def('RU3', { m: ['ops'], can: function () { return true; }, fx: function* (S, side) { ['Moscow', 'Kaluga', 'Smolensk', 'Pskov', 'Kiev'].forEach(function (nm) { var a = area(nm); if (S.areas[a].ctrl === 'RU') { for (var i = 0; i < 2; i++) if (poolCount(S, 'RU', 'I') > 0) addUnit(S, 'RU', 'I', false, a); } }); } });
-def('RU4', { m: ['beforeFM'], can: function () { return true; }, fx: function* (S, side, opt) { opt.firstSide = 'RU'; S.turnFlags.evasive = true; } });
+def('RU4', { m: ['beforeFM'], can: function () { return true; }, fx: function* (S, side, opt) { opt.allFirst = 'RU'; S.turnFlags.evasive = true; } });
 def('RU10', { m: ['ops'], can: function () { return true; }, fx: function* (S, side) {
   if (S.init.side === 'FR') shiftInit(S, 'RU', 1);
   var cand = []; for (var a = 0; a < N; a++) { var near = cnt(S, a, 'RU') > 0 || ADJ[a].some(function (c) { return cnt(S, c.to, 'RU') > 0; }); if (near && S.areas[a].dev < 3) cand.push(a); }
@@ -161,13 +168,17 @@ def('RU30', { m: ['beforeAtt'], can: function () { return true; }, fx: function*
   for (var a = 0; a < N; a++) S.areas[a].orders = S.areas[a].orders.filter(function (o) { return o.type !== 'FG'; }); S.turnFlags.devMult = 2; } });
 def('RU42', { must: true, fx: function* (S, side) { var l = []; for (var a = 0; a < N; a++) if (leadersIn(S, a, 'RU').length > 1) l.push(a); if (!l.length) return; var a2 = yield* chooseAreaReq(S, 'FR', l, 'Fricción de mando: Francia designa un área con más de 1 líder ruso'); S.turnFlags.cmdFriction = { side: 'RU', area: a2, paid: false }; } });
 def('RU43', { m: ['placeEnd'], can: function () { return true; }, fx: function* (S, side) {
-  // 2 pérdidas de atrición entre los SP de caballería franceses en el mapa: elige el jugador francés (fresco → agotado; agotado → eliminado)
+  // 2 pérdidas de atrición entre los SP de caballería franceses en el mapa: cada pérdida agota 1 SP fresco o elimina 2 SP agotados (tabla de atrición); elige el jugador francés
   for (var i = 0; i < 2; i++) {
     var cav = Object.keys(S.units).map(function (k) { return S.units[k]; }).filter(function (u) { return u.side === 'FR' && u.t === 'C' && u.a >= 0; });
     if (!cav.length) break;
-    var pk = yield { k: 'chooseUnit', side: 'FR', why: 'Caballos agotados: elige un SP de caballería para la pérdida de atrición (' + (i + 1) + '/2)', options: cav.map(function (u) { return u.id; }) };
-    var u = S.units[pk] && S.units[pk].side === 'FR' && S.units[pk].t === 'C' ? S.units[pk] : cav[0];
-    if (u.f) u.f = false; else killUnit(S, u.id);
+    var nEx = cav.filter(function (u) { return !u.f; }).length;
+    var opts = cav.filter(function (u) { return u.f || nEx >= 2; });
+    if (!opts.length) break;   // un único SP agotado: la pérdida no puede aplicarse (hacen falta 2)
+    var pk = yield { k: 'chooseUnit', side: 'FR', why: 'Caballos agotados: elige un SP de caballería para la pérdida de atrición (' + (i + 1) + '/2); un SP agotado elegido se elimina junto a otro agotado', options: opts.map(function (u) { return u.id; }) };
+    var u = S.units[pk] && opts.indexOf(S.units[pk]) >= 0 ? S.units[pk] : opts[0];
+    if (u.f) u.f = false;
+    else { var other = cav.filter(function (x) { return !x.f && x.id !== u.id; })[0]; killUnit(S, u.id); if (other) killUnit(S, other.id); }
   }
   S.turnFlags.maxMove1 = true; } });
 def('RU44', { m: ['beforeAtt'], can: function () { return true; }, fx: function* (S, side) {
@@ -187,7 +198,7 @@ def('RU49', { m: ['beforeAtt'], can: function () { return true; }, fx: function*
 def('RU52', { must: true, fx: function* (S, side) { if (S.leaders.kutuzov.a >= 0) removeLeaderFromPlay(S, 'barclay'); } });
 // ----- Reacciones (R) ----- solo se registran; se usan desde ganchos
 def('FR7', { m: [], resp: 'evade' }); def('FR30', { m: [], resp: 'loseBattle' }); def('RU23', { m: [], resp: 'loseBattle' });
-def('RU7', { m: [], resp: 'napoleon' }); def('RU22', { m: [], resp: 'keycity' }); def('RU25', { m: [], resp: 'forced' }); def('RU26', { m: [], resp: 'forced' });
+def('RU6', { m: [] }); def('RU7', { m: [], resp: 'napoleon' }); def('RU22', { m: [], resp: 'keycity' }); def('RU25', { m: [], resp: 'forced' }); def('RU26', { m: [], resp: 'forced' });
 def('FR49', { m: [], resp: 'evadeExec' });
 
 function canPlayEvent(S, side, id, phase) {
@@ -234,23 +245,30 @@ function* eventsAtEndOfPlacement(S) {
   S.turnFlags.poorComm = false;
 }
 function* fastMarchHook(S, side, moment, opt) { if (moment === 'moveStart' && !opt.forced) {} }
-function* hookBeforeOrders(S, type) {
-  var m = type === 'FM' ? 'beforeFM' : 'beforeMA';
-  var o = {}; yield* momentEvents(S, m, o);
-  var first = yield { k: 'whoFirst', side: S.init.side, step: type };
-  S.turnFlags.first = o.firstSide || first;
+// Quién ejecuta primero un tipo de órdenes: el jugador con la Iniciativa decide (FR46: decide Francia; RU4: Rusia ejecuta TODAS sus órdenes de ese tipo primero)
+var FIRST_MOMENT = { FM: 'beforeFM', CP: 'beforeCP', MA: 'beforeMA', EV: 'beforeEv', RA: 'beforeRA', CR: 'beforeCR', PD: 'beforePD' };
+function* chooseFirstSide(S, type) {
+  var o = {};
+  if (type === 'EV') yield* hookBeforeEvade(S, o); else yield* momentEvents(S, FIRST_MOMENT[type], o);
+  var chooser = o.chooser || S.init.side;
+  var f = yield { k: 'whoFirst', side: chooser, step: type };
+  f = f === OTHER[chooser] ? f : chooser;
+  return { first: o.allFirst || f, allFirst: o.allFirst || null };
 }
-function* hookBeforeCP(S) { yield* momentEvents(S, 'beforeCP'); }
+function* hookBeforeCP(S) { }
 function* afterPatrolEvents(S, side) { }
-function* hookBeforeEvade(S) { yield* momentEvents(S, 'beforeEv'); if (S.turnFlags.unexpectedRetreat) { for (var a = 0; a < N; a++) if (unitsIn(S, a, 'FR').some(function (u) { return u.t === 'A'; }) && cnt(S, a, 'RU') > 0) S.areas[a].orders.push({ id: S.oidN++, side: 'FR', type: 'EV', done: false, forceA: true }); } }
+function* hookBeforeEvade(S, o) { yield* momentEvents(S, 'beforeEv', o || {}); if (S.turnFlags.unexpectedRetreat) { for (var a = 0; a < N; a++) if (unitsIn(S, a, 'FR').some(function (u) { return u.t === 'A'; }) && cnt(S, a, 'RU') > 0) S.areas[a].orders.push({ id: S.oidN++, side: 'FR', type: 'EV', done: false, forceA: true }); } }
 function* hookBeforeAttrition(S) { yield* momentEvents(S, 'beforeAtt'); }
 function* afterRallyEvents(S, side, a, ids) { }
 function* afterMoveEvents(S, side, chk, act, forced, a0) {
   if (S.turnFlags.hmr && side === 'RU' && S.turnFlags.hmr.area === a0) shiftVP(S, 'FR', 1);
   if (S.turnFlags.prideHesitation && side === 'FR' && (act.leaders || []).length && a0 === area('Moscow')) shiftVP(S, 'RU', 1);
-  if (forced && S.turnFlags.hardMarch && S.turnFlags.hardMarch[side]) { var f = chk.units.filter(function (u) { return u.f; })[0]; if (f) f.f = false; }
-  if (S.turnFlags.extremeWeather && S.turnFlags.extremeWeather.exhaustForce) { var c = chk.units.filter(function (u) { return u.f && isCav(u.t); })[0] || chk.units.filter(function (u) { return u.f; })[0]; if (c) c.f = false; }
-  if (S.turnFlags.extremeWeather && S.turnFlags.extremeWeather.exhaustMarch && !forced) { var c2 = chk.units.filter(function (u) { return u.f; })[0]; if (c2) c2.f = false; }
+  if (forced && S.turnFlags.hardMarch && S.turnFlags.hardMarch[side]) yield* exhaustPick(S, side, chk.units, 'Marcha dura: elige el SP fresco de la fuerza que queda agotado');
+  if (S.turnFlags.extremeWeather && S.turnFlags.extremeWeather.exhaustForce) {
+    var cv = chk.units.filter(function (u) { return u.f && isCav(u.t); });
+    yield* exhaustPick(S, side, cv.length ? cv : chk.units, 'Clima extremo: elige el SP fresco que queda agotado' + (cv.length ? ' (debe ser de Caballería)' : ''));
+  }
+  if (S.turnFlags.extremeWeather && S.turnFlags.extremeWeather.exhaustMarch && !forced) yield* exhaustPick(S, side, chk.units, 'Clima extremo: elige el SP fresco que queda agotado');
   // respuesta rusa: Marcha agotadora (RU25/26) tras Marcha forzada francesa
   if (forced && side === 'FR') {
     var opts = S.hand.RU.filter(function (id) { return id === 'RU25' || id === 'RU26'; });
@@ -258,7 +276,7 @@ function* afterMoveEvents(S, side, chk, act, forced, a0) {
       var r = yield { k: 'playEvents', side: 'RU', phase: 'resp:forced', hand: opts, opsCard: 0 };
       if (r && r.length && opts.indexOf(r[0]) >= 0) {
         var id = r[0]; S.hand.RU.splice(S.hand.RU.indexOf(id), 1); S.discard.RU.push(id);
-        var dest = chk.dest; var us = unitsIn(S, dest, 'FR').filter(function (u) { return chk.units.indexOf(u) >= 0 || true; }).filter(function (u) { return u.mv && u.xf; });
+        var dest = chk.dest; var us = chk.units.filter(function (u) { return S.units[u.id] && S.units[u.id].a === dest; });   // solo la fuerza que se movió con la orden
         var tracks = 0, cur = a0; act.path.forEach(function (p) { var c = conn(cur, p); if (c && c.track) tracks++; cur = p; });
         var L = Math.ceil(us.length / 5) + tracks;
         yield { k: 'info', side: 'ALL', title: 'Marcha agotadora', text: 'Rusia juega «Marcha agotadora»: la fuerza francesa sufre ' + L + ' pérdidas de atrición.', card: id };
@@ -277,7 +295,7 @@ function* hookEvadeCard(S, side, a) {
   }
   if (side === 'RU' || side === 'FR') {
     var o2 = S.hand[side].filter(function (id) { return id === 'FR49'; });
-    if (side === 'FR' && o2.length) { var r2 = yield { k: 'playEvents', side: 'FR', phase: 'resp:evadeExec', hand: o2, opsCard: 0 }; if (r2 && r2.length) { S.hand.FR.splice(S.hand.FR.indexOf('FR49'), 1); S.discard.FR.push('FR49'); S.turnFlags.noEvadeExhaust = S.turnFlags.noEvadeExhaust || {}; S.turnFlags.noEvadeExhaust.FR = true; } }
+    if (side === 'FR' && o2.length) { var r2 = yield { k: 'playEvents', side: 'FR', phase: 'resp:evadeExec', hand: o2, opsCard: 0 }; if (r2 && r2.length) { S.hand.FR.splice(S.hand.FR.indexOf('FR49'), 1); S.discard.FR.push('FR49'); S.turnFlags.tough1 = { side: 'FR', area: a }; yield { k: 'info', side: 'ALL', title: 'Evento jugado', text: 'Francia juega «Retaguardia tenaz» en ' + D.nodes[a].name + ': la fuerza que evade no sufre agotamiento y, si no deja retaguardia, inflige 1 agotamiento a los rusos.', card: 'FR49' }; } }
   }
 }
 function battleCardUsable(S, ctx, side, id) {
@@ -356,7 +374,8 @@ bdef('RU41', function (S, ctx, side) { return ctx.def === 'RU' && hasL(S, ctx.a,
 bdef('RU47', function (S, ctx, side) { return D.nodes.some(function (n) { return false; }) || true; }, function* (S, ctx, side) {
   var vil = area('Vilna'); var near = false; var dist = {}; dist[vil] = 0; var q = [vil]; while (q.length) { var z = q.shift(); if (cnt(S, z, 'RU') > 0) near = true; if (dist[z] >= 2) continue; ADJ[z].forEach(function (c) { if (dist[c.to] === undefined) { dist[c.to] = dist[z] + 1; q.push(c.to); } }); }
   if (!near) return;
-  unitsIn(S, ctx.a, 'FR').filter(function (u) { return u.t === 'P' || u.t === 'A'; }).forEach(function (u) { killUnit(S, u.id); });
+  ctx.cardElim = ctx.cardElim || { FR: 0, RU: 0 };
+  unitsIn(S, ctx.a, 'FR').filter(function (u) { return u.t === 'P' || u.t === 'A'; }).forEach(function (u) { killUnit(S, u.id); ctx.cardElim.FR++; });   // cuentan como SP eliminados para los PV (reglamento, paso 6: «Battle Event Cards»)
   if (S.leaders.schwarzenberg.a === ctx.a) eliminateLeader(S, 'schwarzenberg', 'RU', ctx.a); });
 bdef('RU50', function (S, ctx, side) { return isAtt(ctx, side); }, function* (S, ctx, side) { shiftInit(S, 'RU', 1); setTM(ctx, 'RU', 'K', S.init.side === 'RU' ? S.init.n : 0); });
 bdef('RU51', function (S, ctx, side) { return S.init.side === 'RU'; }, function* (S, ctx, side) { setTM(ctx, 'FR', 'P', 0); setTM(ctx, 'FR', 'A', 0); setTM(ctx, 'FR', 'I', 0.5); setTM(ctx, 'FR', 'C', 0.5); });

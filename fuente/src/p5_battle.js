@@ -102,6 +102,7 @@ function* resolveBattle(S, a) {
   var res = { elim: { FR: 0, RU: 0 }, losses: { FR: 0, RU: 0 }, inflicted: { FR: 0, RU: 0 } };
   var winner = null, loser = null, draw = false;
   yield* applyBattleCards(S, ctx);   // efectos de cartas de evento (antes del CV)
+  if (ctx.cardElim) { res.elim.FR += ctx.cardElim.FR || 0; res.elim.RU += ctx.cardElim.RU || 0; }
   if (skipTo6) {
     loser = skipTo6; winner = OTHER[loser];
     var gone = unitsIn(S, a, loser).slice(); gone.forEach(function (u) { killUnit(S, u.id); }); res.elim[loser] += gone.length;
