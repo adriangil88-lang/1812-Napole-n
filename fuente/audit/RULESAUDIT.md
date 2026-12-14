@@ -71,3 +71,5 @@ Sin verificación automática aún: RU14, RU46, FR41–43 (solo cubiertos por la
 
 Última pasada (14-dic): EW-EXH (RU14/FR42: exactamente 1 SP fresco agotado por fuerza, Caballería primero en RU14; ahora lo elige el jugador), FR41 (máx. movimiento 1 en MOVE), RU46 y FR43 ya cubiertos por ATT-SIZE y PD-EXEC, falso positivo INIT corregido (el texto de «Fase de recursos» ya incluye el desplazamiento de invierno).
 Pendiente de verificación independiente: solo las reglas fijadas por interpretación (documentadas arriba).
+
+Segundo oráculo (audit/oracle2.js, 14-dic): escrito aparte de oracle.js, trabaja por transiciones de estado. Comprueba conservación de fichas, coherencia de listas, límites de depósitos/PV/iniciativa/devastación, que al empezar cada turno no queden SP de ambos bandos juntos, que la fuerza movida acabe en origen/destino sin arrastrar otras SP, y con fuzz que el motor rechace rutas más largas que la velocidad (mutación de velocidad detectada).
